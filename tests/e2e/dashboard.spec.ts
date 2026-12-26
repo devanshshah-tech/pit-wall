@@ -108,6 +108,13 @@ test('onboarding, archived weekends, season rollover and responsive profile life
   const predictions = briefing.getByRole('link', { name: /^Predictions/ })
   await expect(result).toContainText('Antonelli · P3')
   await expect(challenge).toBeVisible()
+  const driverBox = (await result.boundingBox())!
+  const challengeBox = (await challenge.boundingBox())!
+  const predictionsBox = (await predictions.boundingBox())!
+  expect(driverBox.width).toBeCloseTo(challengeBox.width, 0)
+  expect(driverBox.y).toBe(challengeBox.y)
+  expect(driverBox.y + driverBox.height).toBe(predictionsBox.y + predictionsBox.height)
+  expect(challengeBox.height).toBe(predictionsBox.height)
   expect((await result.boundingBox())!.x).toBeLessThan((await challenge.boundingBox())!.x)
   expect((await replay.boundingBox())!.y).toEqual((await challenge.boundingBox())!.y)
   expect((await predictions.boundingBox())!.x).toEqual((await challenge.boundingBox())!.x)

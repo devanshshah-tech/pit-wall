@@ -9,11 +9,12 @@ import type { JolpicaRace, JolpicaRaceResult } from '@/types/jolpica'
 
 interface WeekendPick { season: number; round: number; driver: string; podium: boolean }
 
-export default function WeekendCall({ races, driverCode, now, last }: {
+export default function WeekendCall({ races, driverCode, now, last, isFinale }: {
   races: JolpicaRace[]
   driverCode: string
   now: number
   last?: JolpicaRaceResult | null
+  isFinale: boolean
 }) {
   const { data, mutate } = useSWR('/api/calls/weekend', fetchJson<{ calls: WeekendPick[] }>, { errorRetryCount: 1 })
   const [pending, setPending] = useState(false)
@@ -43,8 +44,10 @@ export default function WeekendCall({ races, driverCode, now, last }: {
   }
 
   return (
-    <section className={next && result ? 'grid gap-3 md:grid-cols-2' : 'grid'} aria-label="Your race calls">
-      {next && start && <div className="glass rounded-2xl p-5">
+    <section className={isFinale
+      ? 'grid min-w-0 sm:col-span-2 lg:col-span-1 lg:row-span-2'
+      : 'grid min-w-0 gap-3 sm:col-span-2 md:grid-cols-2 xl:col-span-4'} aria-label="Your race calls">
+      {next && start && <div className="glass rounded-2xl p-5 md:only:col-span-full">
         <p className="text-sm text-ink-muted">{next.raceName} · {next.season}</p>
         <h2 className="mt-1 text-lg font-bold">{pick ? 'Your weekend call' : 'Will ' + driver.lastName + ' finish on the podium?'}</h2>
         {pick ? <p className="mt-2 text-ink-secondary">{pick.driver} · {pick.podium ? 'Podium' : 'Outside the top three'}. Check back for the official result.</p> :
@@ -54,7 +57,7 @@ export default function WeekendCall({ races, driverCode, now, last }: {
         <p className="mt-2 text-xs text-ink-muted">One call per race · {new Date(start).toLocaleString()} local start</p>
         {error && !pick && <p role="alert" className="mt-2 text-sm">{error}</p>}
       </div>}
-      {last && result && <div className="glass flex flex-col justify-center rounded-2xl p-5 sm:p-6">
+      {last && result && <div className="glass flex flex-col justify-center rounded-2xl p-5 sm:p-6 md:only:col-span-full">
         <p className="text-sm text-ink-muted">{last.raceName} · {last.season}</p>
         <h2 className="mt-1 text-lg font-bold">{result.Driver.familyName} · {/^[0-9]+$/.test(result.positionText) ? 'P' + result.positionText : result.positionText}</h2>
         <p className="mt-2 text-sm text-ink-secondary">{Number(result.grid) > 0 && 'Started P' + result.grid + ' · '}{result.laps} laps · {result.status}</p>
