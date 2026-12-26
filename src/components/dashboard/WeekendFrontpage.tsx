@@ -155,18 +155,15 @@ export default function WeekendFrontpage({ season, onCalendar, onReplay }: {
       </div>
       <div className={next ? 'grid gap-4' : 'grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'}>
         <WeekendCall races={races} driverCode={driverCode} now={now} last={last} />
-        <div className="min-w-0 lg:only:col-span-full">
-          <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Race decisions</h2><Link href="/moments" className="dashboard-link">My calls</Link></div>
-          <div className={next ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'grid gap-3 sm:grid-cols-2'}>
-            <WeeklyChallenge />
-            {shortcuts.map(({ title, detail, href, icon: Icon }) => (
-              <a key={href} href={href} className="group glass flex min-w-0 items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors hover:bg-surface-raised">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand"><Icon size={18} aria-hidden="true" /></span>
-                <div className="min-w-0 flex-1"><h3 className="text-sm font-bold">{title}</h3><p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-muted">{href === '#paddock' ? news?.items[0]?.title ?? detail : detail}</p></div>
-                <ArrowUpRight size={16} className="shrink-0 text-ink-muted group-hover:text-brand" aria-hidden="true" />
-              </a>
-            ))}
-          </div>
+        <div className={next ? 'grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'grid min-w-0 gap-3 sm:grid-cols-2 lg:only:col-span-full'}>
+          <WeeklyChallenge />
+          {shortcuts.map(({ title, detail, href, icon: Icon }) => (
+            <a key={href} href={href} className="group glass flex min-w-0 items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors hover:bg-surface-raised">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand"><Icon size={18} aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1"><h3 className="text-sm font-bold">{title}</h3><p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-muted">{href === '#paddock' ? news?.items[0]?.title ?? detail : detail}</p></div>
+              <ArrowUpRight size={16} className="shrink-0 text-ink-muted group-hover:text-brand" aria-hidden="true" />
+            </a>
+          ))}
         </div>
       </div>
     </section>

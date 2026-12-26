@@ -179,10 +179,12 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between gap-2 py-2 sm:gap-4 sm:py-3">
             <a href="#dashboard-top" onClick={event => { event.preventDefault(); backToTop() }} className="flex shrink-0 items-center gap-2 text-white">
               <span className="grid size-8 place-items-center rounded-[.65rem] bg-brand text-brand-ink sm:size-9"><Flag size={18} aria-hidden="true" /></span>
-              <span className="text-[.74rem] font-black tracking-[-0.055em] uppercase sm:text-base">The Pit Wall</span>
+              <span className="text-[.74rem] font-black tracking-[-0.055em] uppercase max-[359px]:sr-only sm:text-base">The Pit Wall</span>
             </a>
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <Link href="/archive" className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-white hover:bg-surface-raised sm:px-3 sm:text-sm">F1 Archive</Link>
+            <div className="flex items-center gap-1.5 sm:gap-3">
+              {[{ href: '/archive', label: 'F1 Archive' }, { href: '/moments', label: 'My Calls' }].map(({ href, label }) => (
+                <Link key={href} href={href} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-white hover:bg-surface-raised sm:px-3 sm:text-sm">{label}</Link>
+              ))}
               <ThemeToggle />
             </div>
           </div>
