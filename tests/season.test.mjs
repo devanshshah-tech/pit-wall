@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { openingWeek, automaticSeason, currentSeason, parseSeason, seasonFinished, seasonUrl } from '../src/lib/season.ts'
+import { championshipStatus, openingWeek, automaticSeason, currentSeason, parseSeason, seasonFinished, seasonUrl } from '../src/lib/season.ts'
 import { sessionStart, raceDayPassed, weekendSessions, nextWeekendSession, sessionStatus } from '../src/lib/race-time.ts'
 import { calendar2027, completePublishedSchedule } from '../src/lib/schedule-2027.ts'
 import { DRIVERS, driverNumberForSeason, selectableDrivers } from '../src/lib/teams.ts'
@@ -21,6 +21,17 @@ test('dashboard stays on the last season until the opening race week in UTC', ()
   assert.equal(openingWeek([{ date: '2027-03-15', FirstPractice: { date: '2027-03-12' } }]), '2027-03-08')
   assert.equal(seasonFinished([], '2026-12-23'), false)
   assert.equal(seasonFinished([{ date: '2026-12-23' }], '2026-12-23'), false)
+})
+
+test('champion labels require a classified finale and matching standings for each title', () => {
+  const standings = { driverRound: '24', constructorRound: '24' }
+  const result = { round: '24', Results: [{ positionText: '1' }] }
+  const pending = { driversFinal: false, constructorsFinal: false }
+  assert.deepEqual(championshipStatus('24', null, standings), pending)
+  assert.deepEqual(championshipStatus('24', { ...result, round: '23' }, standings), pending)
+  assert.deepEqual(championshipStatus('24', { ...result, Results: [] }, standings), pending)
+  assert.deepEqual(championshipStatus('24', result, { ...standings, constructorRound: '23' }), { driversFinal: true, constructorsFinal: false })
+  assert.deepEqual(championshipStatus('24', result, standings), { driversFinal: true, constructorsFinal: true })
 })
 
 test('season parameter accepts only supported four-digit years', () => {

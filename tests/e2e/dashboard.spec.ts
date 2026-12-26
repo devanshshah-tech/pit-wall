@@ -117,6 +117,8 @@ test('onboarding, archived weekends, season rollover and responsive profile life
   await expect(constructorWins.getByRole('listitem').filter({ hasText: 'Mercedes' })).toContainText('13 wins')
   await expect(constructorWins.getByRole('listitem').filter({ hasText: 'Cadillac' })).toContainText('0 wins')
   await expect(page.getByText('191 points behind leader', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Driver standings list' }).getByRole('link').first()).toContainText("Drivers' Champion")
+  await expect(page.locator('#constructor-standings').getByText("Constructors' Champion", { exact: true })).toBeVisible()
   await expectNoPageOverflow(page)
 
   await page.getByRole('link', { name: 'F1 Archive' }).click()

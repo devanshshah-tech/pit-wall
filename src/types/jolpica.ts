@@ -106,13 +106,13 @@ export interface JolpicaQualifyingRace extends JolpicaRace {
 export type RaceDataSource = 'jolpica' | 'f1db-archive'
 export interface DataAttribution { publisher: string; release: string; publishedAt: string; sourceUrl: string; license: string; licenseUrl: string }
 export interface ScheduleResponse { season: number; races: JolpicaRace[]; source: RaceDataSource | 'published-calendar' | 'jolpica-with-published-times'; attribution?: DataAttribution }
-export interface StandingsResponse { season: number; drivers: JolpicaDriverStanding[]; constructors: JolpicaConstructorStanding[]; source?: RaceDataSource; attribution?: DataAttribution; driversUnavailable?: boolean; constructorsUnavailable?: boolean }
+export interface StandingsResponse { season: number; drivers: JolpicaDriverStanding[]; constructors: JolpicaConstructorStanding[]; source?: RaceDataSource; attribution?: DataAttribution; driverRound?: string; constructorRound?: string; driversUnavailable?: boolean; constructorsUnavailable?: boolean }
 
 export interface JolpicaResponse {
   MRData: {
     total: string
     offset?: string
     RaceTable?: { Races: (JolpicaRaceResult & JolpicaQualifyingRace)[] }
-    StandingsTable?: { StandingsLists: { DriverStandings?: JolpicaDriverStanding[]; ConstructorStandings?: JolpicaConstructorStanding[] }[] }
+    StandingsTable?: { StandingsLists: { season?: string; round?: string; DriverStandings?: JolpicaDriverStanding[]; ConstructorStandings?: JolpicaConstructorStanding[] }[] }
   }
 }

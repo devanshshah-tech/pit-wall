@@ -27,7 +27,7 @@ function PositionBadge({ pos }: { pos: string }) {
 }
 
 export default function StandingsSection() {
-  const { season, completed, archived } = useStatisticsSeason()
+  const { season, driversFinal, constructorsFinal, archived } = useStatisticsSeason()
   const { driverCode } = usePitWallStore()
   const { data, isLoading, error } = useSWR(seasonUrl('/api/standings', season), fetchJson<StandingsResponse>, { refreshInterval: 600000 })
 
@@ -58,7 +58,7 @@ export default function StandingsSection() {
             <div className="flex items-center gap-2.5">
               <div className="w-1 h-5 rounded-full bg-accent" />
               <h2 className="text-base font-bold tracking-wider uppercase text-ink-secondary">
-                {season} Drivers&apos; Championship{completed ? ' · Final' : ''}
+                {season} Drivers&apos; Championship{driversFinal ? ' · Final' : ''}
               </h2>
             </div>
             {drivers.length > 0 && <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-muted"><span>{drivers.length} {drivers.length === 1 ? 'driver' : 'drivers'}</span>{paired && driverListOverflows && <span className="hidden lg:inline">Scroll to see all drivers ↓</span>}<span className={paired ? 'lg:hidden' : undefined}><a href="#constructor-standings" className="dashboard-link">View constructors <ArrowDown size={16} aria-hidden="true" /></a></span></div>}
@@ -104,6 +104,9 @@ export default function StandingsSection() {
                           <div className="text-xs text-ink-muted">
                             {d.Constructors.map(team => team.name).join(' / ')}
                           </div>
+                          {d.position === '1' && <p className="mt-1 text-xs font-semibold text-brand">
+                            Drivers&apos; {driversFinal ? 'Champion' : 'Leader'}
+                          </p>}
                         </div>
 
                         <div className="text-right">
@@ -129,7 +132,7 @@ export default function StandingsSection() {
             <div className="flex items-center gap-2.5">
               <div className="w-1 h-5 rounded-full bg-accent" />
               <h2 className="text-base font-bold tracking-wider uppercase text-ink-secondary">
-                {season} Constructors&apos; Championship{completed ? ' · Final' : ''}
+                {season} Constructors&apos; Championship{constructorsFinal ? ' · Final' : ''}
               </h2>
             </div>
           </div>
@@ -181,7 +184,7 @@ export default function StandingsSection() {
                       />
                     </div>
                     <div className="mt-2 text-xs text-ink-muted text-right tabular-nums">
-                      {c === constructors[0] ? 'Championship leader' : gap > 0 ? `${gap} ${gap === 1 ? 'point' : 'points'} behind leader` : gap === 0 ? 'Level with leader' : `${-gap} ${gap === -1 ? 'point' : 'points'} ahead of leader`}
+                      {c.position === '1' ? `Constructors' ${constructorsFinal ? 'Champion' : 'Leader'}` : gap > 0 ? `${gap} ${gap === 1 ? 'point' : 'points'} behind leader` : gap === 0 ? 'Level with leader' : `${-gap} ${gap === -1 ? 'point' : 'points'} ahead of leader`}
                     </div>
                   </RevealItem>
                 )

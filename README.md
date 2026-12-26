@@ -96,6 +96,8 @@ Race and sprint classifications show the winner’s time and same-lap finishing 
 
 Teammate Battle compares two drivers' official season points and wins, head-to-head qualifying positions, and classified race finishes in shared rounds. When qualifying data is unavailable, the comparison can show explicitly labeled starting-grid positions. Missing results remain unavailable, and retired or non-classified race finishes are excluded from the comparison. Race result consumers reuse paginated season results with shared in-flight requests and cache complete responses. Individual race views can request a smaller result set when it is available. The dashboard shows a retry control when core schedule, standings or result requests fail and limits automatic retries.
 
+The standings identify the drivers’ and constructors’ leaders separately. For live seasons each title switches to Champion when the final scheduled Grand Prix has a published winner and the corresponding standings report that round. Completed F1DB seasons use the archived final standings. Early title clinches remain labeled Leader until the finale.
+
 Championship progression loads race and sprint scoring data on demand for the top eight drivers, with a chart and accessible totals. The chart reflects points earned on track and the legend reports official championship standings separately.
 
 Calendar export supports `.ics` downloads and a subscription URL that can be added to a calendar application. Choose a 15-, 30- or 60-minute calendar reminder for timed sessions. Calendar clients control actual notification delivery and subscription refresh intervals; date-only schedules export all-day entries without fabricated start times.

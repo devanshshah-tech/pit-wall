@@ -41,7 +41,7 @@ function StatBlock({
 }
 
 export default function StatStrip() {
-  const { season, completed } = useStatisticsSeason()
+  const { season, driversFinal } = useStatisticsSeason()
   const { driverCode } = usePitWallStore()
   const { data: standings } = useSWR(seasonUrl('/api/standings', season), fetchJson<StandingsResponse>, { refreshInterval: 600000 })
   const { data: lastRace } = useSWR(seasonUrl('/api/last-race', season), fetchJson<LastRaceResponse>, { refreshInterval: 600000 })
@@ -88,9 +88,9 @@ export default function StatStrip() {
         href="#driver"
       />}
       <StatBlock
-        label={`${season} ${completed ? 'Championship Margin' : 'Championship Lead'}`}
-        value={leaderGap}
-        sub={leader ? `${leaderName}${completed ? ' · final margin' : ' leads'}` : 'Standings pending'}
+        label={`${season} Drivers' ${driversFinal ? 'Champion' : 'Leader'}`}
+        value={leaderName}
+        sub={`${leader.points} pts · ${leaderGap} ${driversFinal ? 'final margin' : 'lead'}`}
         href="#standings"
       />
       <StatBlock

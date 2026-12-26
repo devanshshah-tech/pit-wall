@@ -19,6 +19,18 @@ export function seasonFinished(races: { date: string }[], today: string): boolea
   return races.length > 0 && races.every(race => /^\d{4}-\d{2}-\d{2}$/.test(race.date) && race.date < today)
 }
 
+export function championshipStatus(
+  finale: string | undefined,
+  lastRace: { round: string; Results: { positionText: string }[] } | null | undefined,
+  standings: { driverRound?: string; constructorRound?: string } | undefined,
+) {
+  const classified = Boolean(finale && lastRace?.round === finale && lastRace.Results.some(row => row.positionText === '1'))
+  return {
+    driversFinal: classified && standings?.driverRound === finale,
+    constructorsFinal: classified && standings?.constructorRound === finale,
+  }
+}
+
 export function openingWeek(races: { date: string; weekendStart?: string; FirstPractice?: { date: string } }[]) {
   const first = races.map(race => race.weekendStart ?? race.FirstPractice?.date ?? race.date)
     .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort()[0]

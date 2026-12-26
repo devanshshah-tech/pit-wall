@@ -14,7 +14,7 @@ import { seasonUrl } from '@/lib/season'
 import type { StandingsResponse } from '@/types/jolpica'
 
 export default function Ticker() {
-  const { season, completed } = useStatisticsSeason()
+  const { season, driversFinal } = useStatisticsSeason()
   const { data } = useSWR(seasonUrl('/api/standings', season), fetchJson<StandingsResponse>, { refreshInterval: 600000 })
   const [paused, setPaused] = useState(false)
   const reduce = useReducedMotion()
@@ -41,7 +41,7 @@ export default function Ticker() {
       <div className="flex-none flex items-center gap-1.5 px-3 z-10 border-r border-white/[0.08] bg-surface">
         <div className="w-1.5 h-1.5 rounded-full bg-accent" />
         <span className="text-[10px] font-bold tracking-widest uppercase text-accent">
-          {season} {completed ? 'Final standings' : 'Standings'}
+          {season} {driversFinal ? 'Final standings' : 'Standings'}
         </span>
       </div>
 
