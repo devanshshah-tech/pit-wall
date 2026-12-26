@@ -4,24 +4,24 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { fetchJson } from '@/lib/api-client'
 import { DRIVERS, isProfileDriver } from '@/lib/teams'
-import { useStatisticsSeason } from '@/lib/use-season'
-import { seasonUrl } from '@/lib/season'
 import { sessionStart } from '@/lib/race-time'
 import type { JolpicaRace, JolpicaRaceResult } from '@/types/jolpica'
 
 interface WeekendPick { season: number; round: number; driver: string; podium: boolean }
 
-export default function WeekendCall({ races, driverCode, now }: { races: JolpicaRace[]; driverCode: string; now: number }) {
-  const { season: statsYear } = useStatisticsSeason()
+export default function WeekendCall({ races, driverCode, now, last }: {
+  races: JolpicaRace[]
+  driverCode: string
+  now: number
+  last?: JolpicaRaceResult | null
+}) {
   const { data, mutate } = useSWR('/api/calls/weekend', fetchJson<{ calls: WeekendPick[] }>, { errorRetryCount: 1 })
-  const { data: latest } = useSWR(seasonUrl('/api/last-race', statsYear), fetchJson<{ race: JolpicaRaceResult | null }>, { refreshInterval: 600000 })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const driver = DRIVERS.find(item => item.code === driverCode)
   const next = races.find(race => Date.parse(sessionStart(race.date, race.time) ?? '') > now)
   const start = next && sessionStart(next.date, next.time)
   const pick = data?.calls.find(item => item.season === Number(next?.season) && item.round === Number(next?.round))
-  const last = latest?.race
   const previous = data?.calls.find(item => item.season === Number(last?.season) && item.round === Number(last?.round))
   const result = last?.Results.find(row => isProfileDriver(row.Driver, previous?.driver ?? driverCode))
   if (!driver || (!next && !result)) return null
@@ -43,7 +43,7 @@ export default function WeekendCall({ races, driverCode, now }: { races: Jolpica
   }
 
   return (
-    <section className="grid gap-3 md:grid-cols-2" aria-label="Your race calls">
+    <section className={next && result ? 'grid gap-3 md:grid-cols-2' : 'grid'} aria-label="Your race calls">
       {next && start && <div className="glass rounded-2xl p-5">
         <p className="text-sm text-ink-muted">{next.raceName} · {next.season}</p>
         <h2 className="mt-1 text-lg font-bold">{pick ? 'Your weekend call' : 'Will ' + driver.lastName + ' finish on the podium?'}</h2>
@@ -54,7 +54,7 @@ export default function WeekendCall({ races, driverCode, now }: { races: Jolpica
         <p className="mt-2 text-xs text-ink-muted">One call per race · {new Date(start).toLocaleString()} local start</p>
         {error && !pick && <p role="alert" className="mt-2 text-sm">{error}</p>}
       </div>}
-      {last && result && <div className="glass rounded-2xl p-5">
+      {last && result && <div className="glass flex flex-col justify-center rounded-2xl p-5 sm:p-6">
         <p className="text-sm text-ink-muted">{last.raceName} · {last.season}</p>
         <h2 className="mt-1 text-lg font-bold">{result.Driver.familyName} · {/^[0-9]+$/.test(result.positionText) ? 'P' + result.positionText : result.positionText}</h2>
         <p className="mt-2 text-sm text-ink-secondary">{Number(result.grid) > 0 && 'Started P' + result.grid + ' · '}{result.laps} laps · {result.status}</p>

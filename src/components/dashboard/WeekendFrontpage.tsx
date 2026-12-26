@@ -13,7 +13,10 @@ import { CircuitPhotoCredit, CircuitPhotoImage } from '@/components/ui/CircuitPh
 import { formatRaceDate, nextWeekendSession, raceDayPassed, weekendSessions } from '@/lib/race-time'
 import { seasonUrl } from '@/lib/season'
 import { useWeekendSelection } from '@/lib/use-weekend-selection'
-import type { ScheduleResponse } from '@/types/jolpica'
+import type { JolpicaRaceResult, ScheduleResponse } from '@/types/jolpica'
+import type { LastRaceResponse } from '@/types/openf1'
+import { finishTime } from '@/lib/classification'
+import { historicalConstructorColour } from '@/lib/teams'
 import type { NewsResponse } from './paddock/PaddockIntel'
 import Countdown from './overview/Countdown'
 import WeekendCall from './WeekendCall'
@@ -25,6 +28,28 @@ const shortcuts = [
   { title: 'Predictions', detail: 'Pick the podium with friends', href: '#predictions', icon: Trophy },
   { title: 'Paddock intel', detail: 'Catch up between race weekends', href: '#paddock', icon: Newspaper },
 ]
+
+function RacePodium({ race }: { race: JolpicaRaceResult }) {
+  const podium = race.Results.filter(row => ['1', '2', '3'].includes(row.positionText))
+    .sort((a, b) => Number(a.positionText) - Number(b.positionText))
+  const winner = podium.find(row => row.positionText === '1')
+  if (!winner) return null
+  return (
+    <div className="my-3 rounded-xl border border-border bg-canvas px-4 py-3">
+      <h3 className="text-xs font-semibold text-brand">Race podium</h3>
+      <ol className="mt-2 space-y-2">
+        {podium.map(row => (
+          <li key={row.Driver.driverId} className="flex flex-wrap items-center gap-x-2 text-sm">
+            <span className="font-mono text-xs text-ink-muted">P{row.positionText}</span>
+            <span className="h-4 w-1 rounded-full" style={{ background: historicalConstructorColour(row.Constructor.constructorId, Number(race.season)) ?? 'var(--text-muted)' }} />
+            <span className="font-semibold wrap-anywhere">{row.Driver.givenName[0]}. {row.Driver.familyName}</span>
+            <span className="ml-auto font-mono text-xs text-ink-secondary">{finishTime(row, winner)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
 
 const WeeklyChallenge = memo(function WeeklyChallenge() {
   const { weekly } = useWeeklyCalls()
@@ -45,6 +70,7 @@ const WeeklyChallenge = memo(function WeeklyChallenge() {
 export default function WeekendFrontpage({ season }: { season: number }) {
   const { data, isLoading, error } = useSWR(seasonUrl('/api/schedule', season), fetchJson<ScheduleResponse>, { refreshInterval: 600_000 })
   const { data: news } = useSWR('/api/intel', fetchJson<NewsResponse>, { refreshInterval: 600_000 })
+  const { data: latest } = useSWR(seasonUrl('/api/last-race', season), fetchJson<LastRaceResponse>, { refreshInterval: 600_000 })
   const setSelection = useWeekendSelection(state => state.setSelection)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -58,6 +84,8 @@ export default function WeekendFrontpage({ season }: { season: number }) {
   const races = data?.races ?? []
   const next = races.find(race => !raceDayPassed(race, new Date(now)))
   const race = next ?? races.at(-1)
+  const last = latest?.race
+  const finale = !next && race && last?.round === race.round && last.season === race.season ? last : null
   const photo = circuitPhoto(race?.Circuit.circuitId)
   const sessions = race ? weekendSessions(race) : []
   const nextSession = next ? nextWeekendSession(sessions, now) : undefined
@@ -104,7 +132,7 @@ export default function WeekendFrontpage({ season }: { season: number }) {
               <p className="mb-2 text-xs font-semibold text-brand">{nextSession.label} starts in</p>
               <Countdown targetDate={start} compact />
             </div>
-          ) : null}
+          ) : finale ? <RacePodium race={finale} /> : null}
           {scheduleRows.length ? (
             <ol className="divide-y divide-border">
               {scheduleRows.map(session => (
@@ -115,20 +143,27 @@ export default function WeekendFrontpage({ season }: { season: number }) {
               ))}
             </ol>
           ) : <p className="py-6 text-sm text-ink-muted">{isLoading ? 'Loading sessions…' : 'Session times are unavailable.'}</p>}
-          {race && <a href="#weekend-hub" onClick={openWeekend} className="dashboard-link mt-3">Session details <ArrowUpRight size={16} aria-hidden="true" /></a>}
+          {race && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4">
+            <a href="#weekend-hub" onClick={openWeekend} className="dashboard-link">Session details <ArrowUpRight size={16} aria-hidden="true" /></a>
+            {finale && season >= 2023 && <a href="#replay" className="dashboard-link">Replay finale <Play size={15} aria-hidden="true" /></a>}
+          </div>}
         </aside>
       </div>
-      <WeekendCall races={races} driverCode={driverCode} now={now} />
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Race decisions</h2><Link href="/moments" className="dashboard-link">My calls</Link></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <WeeklyChallenge />
-        {shortcuts.map(({ title, detail, href, icon: Icon }) => (
-          <a key={href} href={href} className="group glass flex min-w-0 items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors hover:bg-surface-raised">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand"><Icon size={18} aria-hidden="true" /></span>
-            <div className="min-w-0 flex-1"><h3 className="text-sm font-bold">{title}</h3><p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-muted">{href === '#paddock' ? news?.items[0]?.title ?? detail : detail}</p></div>
-            <ArrowUpRight size={16} className="shrink-0 text-ink-muted group-hover:text-brand" aria-hidden="true" />
-          </a>
-        ))}
+      <div className={next ? 'grid gap-4' : 'grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'}>
+        <WeekendCall races={races} driverCode={driverCode} now={now} last={last} />
+        <div className="min-w-0 lg:only:col-span-full">
+          <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Race decisions</h2><Link href="/moments" className="dashboard-link">My calls</Link></div>
+          <div className={next ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'grid gap-3 sm:grid-cols-2'}>
+            <WeeklyChallenge />
+            {shortcuts.map(({ title, detail, href, icon: Icon }) => (
+              <a key={href} href={href} className="group glass flex min-w-0 items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors hover:bg-surface-raised">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand"><Icon size={18} aria-hidden="true" /></span>
+                <div className="min-w-0 flex-1"><h3 className="text-sm font-bold">{title}</h3><p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink-muted">{href === '#paddock' ? news?.items[0]?.title ?? detail : detail}</p></div>
+                <ArrowUpRight size={16} className="shrink-0 text-ink-muted group-hover:text-brand" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   )
