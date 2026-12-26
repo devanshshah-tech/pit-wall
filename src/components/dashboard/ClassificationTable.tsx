@@ -1,7 +1,9 @@
 'use client'
 
 import { usePitWallStore } from '@/lib/store'
-import { constructorColour, isProfileDriver } from '@/lib/teams'
+import { historicalConstructorColour, isProfileDriver } from '@/lib/teams'
+import Link from 'next/link'
+import { hasHistorySeason } from '@/lib/history-source'
 import type { JolpicaQualifyingResult, JolpicaRace, JolpicaResult } from '@/types/jolpica'
 
 interface Column<T> {
@@ -23,6 +25,8 @@ export default function ClassificationTable<T extends JolpicaResult | JolpicaQua
   race, sessionLabel, results, columns, points, fitSummary,
 }: Props<T>) {
   const driverCode = usePitWallStore(state => state.driverCode)
+  const season = Number(race.season)
+  const historical = hasHistorySeason(season)
   const label = `${race.raceName} ${sessionLabel.toLowerCase()} classification`
   return (
     <div className={`@container mx-auto w-full max-w-[44rem] ${fitSummary ? 'lg:min-h-0 lg:flex-1' : ''}`}>
@@ -56,13 +60,15 @@ export default function ClassificationTable<T extends JolpicaResult | JolpicaQua
                   </td>
                   <th scope="row" className="px-2 py-2 font-normal">
                     <div className="flex gap-2">
-                      <span className="w-1 shrink-0 rounded-full" style={{ backgroundColor: constructorColour(result.Constructor.constructorId) }} />
+                      <span className="w-1 shrink-0 rounded-full" style={{ backgroundColor: historicalConstructorColour(result.Constructor.constructorId, season) ?? 'var(--text-muted)' }} />
                       <div className="min-w-0 wrap-anywhere">
                         <p className={`font-semibold leading-tight ${mine ? 'text-accent' : ''}`}>
-                          {result.Driver.givenName} {result.Driver.familyName}
+                          {historical ? <Link className="hover:underline" href={`/driver/${result.Driver.driverId}?season=${season}`}>
+                            {result.Driver.givenName} {result.Driver.familyName}
+                          </Link> : <>{result.Driver.givenName} {result.Driver.familyName}</>}
                           {mine && <span className="sr-only"> (your driver)</span>}
                         </p>
-                        <p className="text-xs text-ink-muted">{result.Constructor.name}</p>
+                        <p className="text-xs text-ink-muted">{result.Constructor.name}{result.number && ' · #' + result.number}</p>
                         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-secondary @[640px]:hidden">
                           {columns.map(column => (
                             <span key={column.label} className={column.alignLeft ? 'basis-full font-medium' : 'whitespace-nowrap'}>

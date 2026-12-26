@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useHydrated } from '@/lib/use-hydrated'
 import { moments } from '@/lib/race-moments'
 import { useWeeklyCalls } from '@/lib/use-weekly-calls'
@@ -17,10 +18,15 @@ function MomentLabel({ item }: { item: (typeof moments)[number] }) {
 }
 
 export default function MomentsPage() {
+  return <Suspense fallback={<main className="p-6">My calls</main>}><Calls /></Suspense>
+}
+
+function Calls() {
   const { data, error, calls, weekly } = useWeeklyCalls()
   const hydrated = useHydrated()
   const failed = hydrated && new URLSearchParams(window.location.search).get('login') === 'failed'
-  const [season, setSeason] = useState('all')
+  const requested = useSearchParams().get('season')
+  const [season, setSeason] = useState(moments.some(item => String(item.season) === requested) ? requested! : 'all')
   const [unanswered, setUnanswered] = useState(false)
   const seasons = [...new Set(moments.map(item => item.season))].sort((a, b) => b - a)
   const answered = calls.filter(call => call.choice !== undefined)
@@ -29,6 +35,7 @@ export default function MomentsPage() {
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:p-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/" className="font-black uppercase">The Pit Wall</Link>
+        <Link href={requested && season !== 'all' ? '/archive?season=' + season : '/archive'} className="dashboard-link">F1 Archive</Link>
         <ThemeToggle />
       </header>
       <h1 className="text-3xl font-bold">My calls</h1>

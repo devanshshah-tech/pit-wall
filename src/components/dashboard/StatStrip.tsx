@@ -41,7 +41,7 @@ function StatBlock({
 }
 
 export default function StatStrip() {
-  const { season, upcoming } = useStatisticsSeason()
+  const { season, completed } = useStatisticsSeason()
   const { driverCode } = usePitWallStore()
   const { data: standings } = useSWR(seasonUrl('/api/standings', season), fetchJson<StandingsResponse>, { refreshInterval: 600000 })
   const { data: lastRace } = useSWR(seasonUrl('/api/last-race', season), fetchJson<LastRaceResponse>, { refreshInterval: 600000 })
@@ -76,20 +76,21 @@ export default function StatStrip() {
   const myPos = myDriver ? /^\d+$/.test(myDriver.positionText) ? `P${myDriver.position}` : myDriver.positionText || '—' : '—'
   const myPts = myDriver ? `${myDriver.points} pts` : '—'
   const myDriverInfo = DRIVERS.find(d => d.code === driverCode)
+  if (!leader || !winner) return null
 
   return (
     <section aria-label="Season snapshot" className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
-      <StatBlock
+      {myDriver && <StatBlock
         label={`Your driver · ${season}`}
         value={myPos}
         sub={`${myDriverInfo?.lastName ?? '—'} · ${myPts}`}
         accent
         href="#driver"
-      />
+      />}
       <StatBlock
-        label={`${season} ${upcoming ? 'Championship Margin' : 'Championship Lead'}`}
+        label={`${season} ${completed ? 'Championship Margin' : 'Championship Lead'}`}
         value={leaderGap}
-        sub={leader ? `${leaderName}${upcoming ? ' · final margin' : ' leads'}` : 'Standings pending'}
+        sub={leader ? `${leaderName}${completed ? ' · final margin' : ' leads'}` : 'Standings pending'}
         href="#standings"
       />
       <StatBlock

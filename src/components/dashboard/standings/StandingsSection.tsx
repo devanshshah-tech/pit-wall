@@ -7,7 +7,7 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { ArrowDown } from 'lucide-react'
 import { usePitWallStore } from '@/lib/store'
-import { constructorColour, isProfileDriver } from '@/lib/teams'
+import { historicalConstructorColour, isProfileDriver } from '@/lib/teams'
 import { Reveal, RevealItem } from '@/components/motion/reveal'
 
 import { fetchJson } from '@/lib/api-client'
@@ -27,7 +27,7 @@ function PositionBadge({ pos }: { pos: string }) {
 }
 
 export default function StandingsSection() {
-  const { season, upcoming } = useStatisticsSeason()
+  const { season, completed, archived } = useStatisticsSeason()
   const { driverCode } = usePitWallStore()
   const { data, isLoading, error } = useSWR(seasonUrl('/api/standings', season), fetchJson<StandingsResponse>, { refreshInterval: 600000 })
 
@@ -47,7 +47,7 @@ export default function StandingsSection() {
     return () => observer.disconnect()
   }, [season, drivers.length, paired])
 
-  const getTeamColour = (constructorId?: string) => constructorColour(constructorId)
+  const getTeamColour = (constructorId?: string) => historicalConstructorColour(constructorId ?? '', season) ?? 'var(--text-muted)'
 
   return (
     <Reveal className={`grid grid-cols-1 gap-4 ${paired ? 'lg:grid-cols-2' : ''}`}>
@@ -58,7 +58,7 @@ export default function StandingsSection() {
             <div className="flex items-center gap-2.5">
               <div className="w-1 h-5 rounded-full bg-accent" />
               <h2 className="text-base font-bold tracking-wider uppercase text-ink-secondary">
-                {season} Drivers&apos; Championship{upcoming ? ' · Final' : ''}
+                {season} Drivers&apos; Championship{completed ? ' · Final' : ''}
               </h2>
             </div>
             {drivers.length > 0 && <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-muted"><span>{drivers.length} {drivers.length === 1 ? 'driver' : 'drivers'}</span>{paired && driverListOverflows && <span className="hidden lg:inline">Scroll to see all drivers ↓</span>}<span className={paired ? 'lg:hidden' : undefined}><a href="#constructor-standings" className="dashboard-link">View constructors <ArrowDown size={16} aria-hidden="true" /></a></span></div>}
@@ -81,7 +81,7 @@ export default function StandingsSection() {
                   const myDriver = isProfileDriver(d.Driver, driverCode)
                   const colour = getTeamColour(d.Constructors?.at(-1)?.constructorId)
 
-                  const linkCode = d.Driver?.profileCode ?? d.Driver?.code
+                  const linkCode = archived || !d.Driver.code ? d.Driver.driverId : d.Driver.profileCode ?? d.Driver.code
                   return (
                     <RevealItem key={d.Driver?.driverId}>
                       <Link
@@ -102,7 +102,7 @@ export default function StandingsSection() {
                             )}
                           </div>
                           <div className="text-xs text-ink-muted">
-                            {d.Constructors?.at(-1)?.name}
+                            {d.Constructors.map(team => team.name).join(' / ')}
                           </div>
                         </div>
 
@@ -129,7 +129,7 @@ export default function StandingsSection() {
             <div className="flex items-center gap-2.5">
               <div className="w-1 h-5 rounded-full bg-accent" />
               <h2 className="text-base font-bold tracking-wider uppercase text-ink-secondary">
-                {season} Constructors&apos; Championship{upcoming ? ' · Final' : ''}
+                {season} Constructors&apos; Championship{completed ? ' · Final' : ''}
               </h2>
             </div>
           </div>

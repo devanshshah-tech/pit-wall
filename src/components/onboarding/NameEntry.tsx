@@ -29,6 +29,7 @@ export default function NameEntry({ onComplete }: { onComplete: (name: string) =
             {trimmed && <p className="mt-3 text-sm text-ink-muted [overflow-wrap:anywhere]"><span className="font-semibold text-brand">{titleCase(trimmed)}&apos;s</span> Pit Wall</p>}
             <button type="submit" disabled={!trimmed} className="mt-5 flex min-h-12 w-full items-center justify-between rounded-xl bg-brand px-4 py-3 text-sm font-bold text-brand-ink enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-ink-muted">Continue <ArrowRight size={18} aria-hidden="true" /></button>
           </form>
+          <Link href="/archive" className="dashboard-link mt-5">F1 Archive <ArrowRight size={16} aria-hidden="true" /></Link>
           <Link href={'/moments/' + moments[0].slug} className="dashboard-link mt-5">
             {moments[0].question} <ArrowRight size={16} aria-hidden="true" />
           </Link>

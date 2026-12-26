@@ -8,7 +8,7 @@ import { ArrowUp, Flag } from 'lucide-react'
 import { usePitWallStore } from '@/lib/store'
 import { DRIVERS, TEAMS } from '@/lib/teams'
 import { useSeason } from '@/lib/use-season'
-import { FIRST_SEASON } from '@/lib/season'
+import Link from 'next/link'
 import { useHydrated } from '@/lib/use-hydrated'
 import Ticker from '@/components/dashboard/Ticker'
 import StatStrip from '@/components/dashboard/StatStrip'
@@ -32,7 +32,7 @@ const OverviewSection = dyn(() => import('@/components/dashboard/overview/Overvi
 const StandingsSection = dyn(() => import('@/components/dashboard/standings/StandingsSection'))
 const ChampionshipProgression = dyn(() => import('@/components/dashboard/standings/ChampionshipProgression'))
 const LastRaceSection = dyn(() => import('@/components/dashboard/last-race/LastRaceSection'))
-const RaceReplay = dyn(() => import('@/components/dashboard/replay/RaceReplay'))
+const RaceReplay = dynamic(() => import('@/components/dashboard/replay/RaceReplay'), { loading: SectionFallback })
 const LiveRaceCentre = dyn(() => import('@/components/dashboard/live/LiveRaceCentre'))
 const PredictionLeagues = dyn(() => import('@/components/dashboard/predictions/PredictionLeagues'))
 const CalendarSection = dyn(() => import('@/components/dashboard/calendar/CalendarSection'))
@@ -52,11 +52,12 @@ const NAV_LINKS = [
 
 export default function DashboardPage() {
   const router = useRouter()
-  const { season, current, automatic, selected, select, statisticsSeason, upcoming } = useSeason()
+  const { season, completed } = useSeason()
   const { onboardingComplete, accentColour, userName, driverCode, teamId } = usePitWallStore()
   const mounted = useHydrated()
   const controlsRef = useRef<HTMLElement>(null)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('')
 
   const driver = DRIVERS.find(d => d.code === driverCode)
@@ -155,6 +156,13 @@ export default function DashboardPage() {
     window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }
 
+  useEffect(() => {
+    const openCalendar = () => { if (window.location.hash === '#calendar') setCalendarOpen(true) }
+    openCalendar()
+    window.addEventListener('hashchange', openCalendar)
+    return () => window.removeEventListener('hashchange', openCalendar)
+  }, [])
+
   if (!mounted || !onboardingComplete) return null
 
   return (
@@ -170,11 +178,7 @@ export default function DashboardPage() {
               <span className="text-[.74rem] font-black tracking-[-0.055em] uppercase sm:text-base">The Pit Wall</span>
             </a>
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <label htmlFor="season-select" className="sr-only">Season</label>
-              <select id="season-select" value={selected ?? 'auto'} onChange={event => select(event.target.value === 'auto' ? null : Number(event.target.value))} className="min-h-11 min-w-0 max-w-full rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-white sm:px-3 sm:text-sm">
-                <option value="auto">Auto · {automatic}</option>
-                {Array.from({ length: current + 2 - FIRST_SEASON }, (_, i) => current + 1 - i).map(year => <option key={year} value={year}>{year}</option>)}
-              </select>
+              <Link href="/archive" className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-white hover:bg-surface-raised sm:px-3 sm:text-sm">F1 Archive</Link>
               <ThemeToggle />
             </div>
           </div>
@@ -199,7 +203,7 @@ export default function DashboardPage() {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2 sm:mb-5">
           <div className="min-w-0">
             <h1 className="text-lg font-bold tracking-tight sm:text-2xl"><span className="[overflow-wrap:anywhere]">{titleCase(userName)}&apos;s</span> Pit Wall</h1>
-            {upcoming && <p className="mt-1 text-xs text-ink-muted" role="status">{season} preseason · Completed statistics from {statisticsSeason}</p>}
+            <p className="mt-1 text-xs text-ink-muted">F1 {season}{completed ? ' · Season complete' : ''}</p>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">{driverPill}{editButton}</div>
         </div>
@@ -209,11 +213,16 @@ export default function DashboardPage() {
           <DataAvailability />
           <section id="overview"><OverviewSection /></section>
           <section id="live"><LiveRaceCentre /></section>
-          <section id="driver" className="space-y-6"><DriverSpotlight /><TeammateBattle /></section>
+          <section id="driver" className="space-y-6"><DriverSpotlight /><details className="glass rounded-2xl"><summary className="cursor-pointer px-5 py-4 font-semibold">Compare drivers</summary><TeammateBattle /></details></section>
           <section id="standings" className="space-y-6"><StandingsSection /><ChampionshipProgression /></section>
           <section id="last-race"><LastRaceSection /></section>
           <section id="replay"><RaceReplay /></section>
-          <section id="calendar"><CalendarSection /></section>
+          <section id="calendar" className="glass rounded-2xl">
+            <button type="button" className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-semibold" aria-expanded={calendarOpen} aria-controls="season-calendar" onClick={() => setCalendarOpen(open => !open)}>
+              {season} calendar <span className="text-sm text-brand">{calendarOpen ? 'Hide rounds' : 'View all rounds'}</span>
+            </button>
+            <div id="season-calendar" hidden={!calendarOpen} className="p-3 sm:p-5">{calendarOpen && <CalendarSection />}</div>
+          </section>
           <section id="predictions"><PredictionLeagues /></section>
           <section id="paddock"><PaddockIntel /></section>
         </div>
@@ -224,7 +233,7 @@ export default function DashboardPage() {
         <div className="max-w-[90rem] mx-auto text-center text-ink-muted text-xs">
           <span className="font-bold text-white">The Pit Wall</span>
           {' '}· F1 {season}
-          {hasHistorySeason(statisticsSeason) && <p className="mt-2">Completed season data from <a href={historySource.releaseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">F1DB {historySource.release}</a> · <a href={historySource.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">CC BY 4.0</a>.</p>}
+          {hasHistorySeason(season) && <p className="mt-2">Completed season data from <a href={historySource.releaseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">F1DB {historySource.release}</a> · <a href={historySource.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">CC BY 4.0</a>.</p>}
         </div>
       </footer>
       {showBackToTop && <button type="button" onClick={backToTop} aria-label="Back to top" title="Back to top" className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 z-40 grid place-items-center size-12 rounded-full bg-surface-raised text-white border border-white/25 shadow-lg shadow-black/40 hover:text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"><ArrowUp size={22} aria-hidden="true" /></button>}

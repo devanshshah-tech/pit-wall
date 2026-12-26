@@ -6,7 +6,7 @@ import useSWR from 'swr'
 import { fetchJson } from '@/lib/api-client'
 import { seasonUrl } from '@/lib/season'
 import { useStatisticsSeason } from '@/lib/use-season'
-import { constructorColour } from '@/lib/teams'
+import { historicalConstructorColour } from '@/lib/teams'
 import type { ProgressionSeries } from '@/lib/progression'
 
 interface ProgressionResponse { season: number; rounds: number[]; series: ProgressionSeries[] }
@@ -22,9 +22,9 @@ export default function ChampionshipProgression() {
   const { data, error, isLoading } = useSWR(opened ? seasonUrl('/api/progression', season) : null, fetchJson<ProgressionResponse>, { revalidateOnFocus: false, errorRetryCount: 1, dedupingInterval: 60_000 })
   const series = useMemo(() => (data?.series ?? []).map((driver, index) => ({
     ...driver,
-    colour: teamSeriesColour(constructorColour(driver.constructorId)),
+    colour: teamSeriesColour(historicalConstructorColour(driver.constructorId ?? '', season) ?? '#8995A7'),
     dash: DASHES[index],
-  })), [data])
+  })), [data, season])
   const rounds = data?.rounds ?? []
   const max = Math.max(10, ...series.flatMap(driver => driver.points))
   const upper = Math.ceil(max / 50) * 50

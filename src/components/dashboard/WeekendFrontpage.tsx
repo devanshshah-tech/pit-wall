@@ -65,7 +65,7 @@ export default function WeekendFrontpage({ season }: { season: number }) {
   const weekInProgress = Boolean(next && sessions.some(session => session.start && Date.parse(session.start) <= now))
   const raceDates = race ? formatRaceDate(race.localDate ?? race.date) : null
   const title = race?.raceName ?? (isLoading ? 'Loading the calendar' : `${season} Formula 1`)
-  const state = next ? weekInProgress ? 'Race weekend' : 'Up next' : race ? 'Season archive' : 'Race calendar'
+  const state = next ? weekInProgress ? 'Race weekend' : 'Up next' : race ? 'Season finale' : 'Race calendar'
   const sortedSessions = sessions.filter(session => !next || !session.start || Date.parse(session.start) > now)
   const scheduleRows = (sortedSessions.length ? sortedSessions : sessions).slice(0, 5)
 

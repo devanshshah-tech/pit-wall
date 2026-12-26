@@ -1,16 +1,14 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
-import { create } from 'zustand'
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import useSWR from 'swr'
 import { automaticSeason, seasonFinished, seasonUrl } from './season'
 import { fetchJson } from './api-client'
 import type { ScheduleResponse } from '@/types/jolpica'
+import { calendar2027 } from './schedule-2027'
+import { historySource } from './history-source'
 
-const useSeasonPreference = create<{ selected: number | null; select: (year: number | null) => void }>(set => ({
-  selected: null,
-  select: selected => set({ selected }),
-}))
+export const ArchiveSeason = createContext<number | null>(null)
 
 function subscribe(listener: () => void) {
   const timer = setInterval(listener, 60_000)
@@ -22,21 +20,20 @@ function subscribe(listener: () => void) {
 }
 
 export function useSeason() {
+  const archive = useContext(ArchiveSeason)
   const today = useSyncExternalStore(subscribe, utcDate, utcDate)
   const current = Number(today.slice(0, 4))
-  const { selected, select } = useSeasonPreference()
-  const { data: currentSchedule } = useSWR(seasonUrl('/api/schedule', current), fetchJson<ScheduleResponse>, { refreshInterval: 600_000, errorRetryCount: 1 })
-  const completed = seasonFinished(currentSchedule?.races ?? [], today)
-  const { data: nextSchedule } = useSWR(completed ? seasonUrl('/api/schedule', current + 1) : null, fetchJson<ScheduleResponse>, { refreshInterval: 600_000, errorRetryCount: 1 })
-  const automatic = automaticSeason(current, completed, Boolean(nextSchedule?.races.length))
-  const season = selected ?? automatic
-  const upcoming = season > current || Boolean(season === current && currentSchedule?.races.length && currentSchedule.races.every(race => race.date > today))
-  return { season, current, automatic, selected, select, today, statisticsSeason: upcoming ? season - 1 : season, upcoming }
+  const { data } = useSWR(archive === null ? seasonUrl('/api/schedule', current) : null, fetchJson<ScheduleResponse>, { refreshInterval: 600_000, errorRetryCount: 1 })
+  const races = useMemo(() => data?.races.length ? data.races : current === 2027 ? calendar2027 : [], [data, current])
+  const automatic = useMemo(() => current <= historySource.lastYear ? current : automaticSeason(today, races), [current, today, races])
+  const season = archive ?? automatic
+  const completed = archive !== null || season < current || seasonFinished(races, today)
+  return { season, current, automatic, today, statisticsSeason: season, completed, archived: archive !== null }
 }
 
 export function useStatisticsSeason() {
-  const { season, statisticsSeason, upcoming } = useSeason()
-  return { season: statisticsSeason, selectedSeason: season, upcoming }
+  const { season, completed, archived } = useSeason()
+  return { season, completed, archived }
 }
 
 function utcDate(): string { return new Date().toISOString().slice(0, 10) }

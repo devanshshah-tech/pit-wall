@@ -7,7 +7,10 @@ import { Suspense } from 'react'
 import useSWR from 'swr'
 import { ArrowLeft } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { DRIVERS, TEAMS, driverNumberForSeason } from '@/lib/teams'
+import { DRIVERS, TEAMS, driverNumberForSeason, historicalConstructorColour } from '@/lib/teams'
+import { useSeason } from '@/lib/use-season'
+import type { JolpicaDriver } from '@/types/jolpica'
+import Link from 'next/link'
 import { fetchJson } from '@/lib/api-client'
 import { seasonUrl } from '@/lib/season'
 
@@ -18,6 +21,8 @@ interface RaceEntry {
   dnf: boolean
   statusLabel?: string | null
   pts: number | null
+  constructorName?: string
+  number?: string
 }
 
 interface DriverData {
@@ -27,6 +32,9 @@ interface DriverData {
   rounds: number | null
   careerWins: number | null
   careerPoles: number | null
+  driver?: JolpicaDriver
+  raceNumber?: string | null
+  constructorId?: string | null
   constructorName: string | null
   form: RaceEntry[]
 }
@@ -35,27 +43,38 @@ function DriverDetailContent() {
   const params = useParams()
   const searchParams = useSearchParams()
   const router = useRouter()
-  const code = (params.code as string)?.toUpperCase()
-  const season = Number(searchParams.get('season') ?? 2026)
-
-  const driver = DRIVERS.find(d => d.code === code)
+  const { season: active } = useSeason()
+  const season = Number(searchParams.get('season') ?? active)
+  const identifier = params.code as string
+  const code = identifier.toUpperCase()
+  const byCode = /^[A-Z]{3}$/.test(code)
+  const driver = byCode ? DRIVERS.find(d => d.code === code) : undefined
   const team = driver ? TEAMS[driver.teamId] : null
-  const accentColour = team?.primary ?? '#E30118'
-  const number = driver ? (driverNumberForSeason(driver, season) ?? driver.number) : null
 
-  const { data, isLoading } = useSWR(
-    code ? seasonUrl(`/api/driver?code=${encodeURIComponent(code)}&full=true`, season) : null,
+  const { data, isLoading, error } = useSWR(
+    seasonUrl(`/api/driver?${byCode ? 'code' : 'id'}=${encodeURIComponent(byCode ? code : identifier)}&full=true`, season),
     fetchJson<DriverData>,
     { refreshInterval: 0 }
   )
 
-  if (!driver || !team) {
+  const recorded = data?.driver
+  const name = driver ? driver.firstName + ' ' + driver.lastName : recorded ? recorded.givenName + ' ' + recorded.familyName : 'Driver'
+  const archive = season < active
+  const returnPath = archive ? '/archive?season=' + season : '/dashboard'
+  if (isLoading) return <main className="p-6" role="status">Loading driver results…</main>
+  if (!recorded || error) {
     return (
-      <div className="flex items-center justify-center h-64 text-ink-muted">
-        Driver not found.
-      </div>
+      <main className="mx-auto max-w-2xl space-y-4 p-6">
+        <Link className="dashboard-link" href={returnPath}><ArrowLeft size={16} /> {archive ? 'F1 Archive' : 'Pit Wall'}</Link>
+        <h1 className="text-2xl font-bold">{name} · {season}</h1>
+        <p role="status" className="text-ink-secondary">{error ? 'Driver results temporarily unavailable.' : 'No recorded results for this driver in ' + season + '.'}</p>
+      </main>
     )
   }
+  const accentColour = historicalConstructorColour(data.constructorId ?? '', season) ?? team?.primary ?? '#8995A7'
+  const number = data.raceNumber ?? (driver ? driverNumberForSeason(driver, season) : null)
+  const firstName = driver?.firstName ?? recorded.givenName
+  const lastName = driver?.lastName ?? recorded.familyName
 
   const races: RaceEntry[] = data?.form ?? []
   const cumulative = races.reduce<{ gp: string; pts: number; round: string }[]>((acc, r) => {
@@ -89,6 +108,7 @@ function DriverDetailContent() {
         </button>
         <span className="text-ink-muted">·</span>
         <span className="text-ink-muted text-sm">{season} Season</span>
+        {archive && <Link className="dashboard-link ml-auto" href={returnPath}>F1 Archive</Link>}
       </header>
 
       <main className="max-w-[80rem] mx-auto px-[clamp(1rem,5vw,5rem)] py-10 space-y-10">
@@ -102,20 +122,20 @@ function DriverDetailContent() {
               className="text-4xl leading-none md:row-span-3 md:self-start md:text-[clamp(5rem,12vw,9rem)]"
               style={{ color: teamText(accentColour), textShadow: `0 0 60px ${accentColour}44` }}
             >
-              {number ?? '—'}
+              {number && <span aria-label={'Car number ' + number}>{number}</span>}
             </span>
             <span
               className="justify-self-start rounded px-2 py-0.5 text-xs font-bold tracking-widest"
               style={{ background: 'var(--brand)', color: 'var(--brand-ink)' }}
             >
-              {code}
+              {recorded.code || recorded.familyName}
             </span>
             <h1 className="col-span-2 text-[clamp(1.875rem,8vw,3rem)] font-bold leading-tight text-balance wrap-anywhere md:col-span-1 md:text-[clamp(3rem,5.5vw,4.5rem)]">
-              {driver.firstName}{' '}
-              <span style={{ color: teamText(accentColour) }}>{driver.lastName}</span>
+              {firstName}{' '}
+              <span style={{ color: teamText(accentColour) }}>{lastName}</span>
             </h1>
             <p className="col-span-2 text-xs tracking-wider uppercase text-ink-muted wrap-anywhere md:col-span-1 md:text-sm md:tracking-widest">
-              {data?.constructorName ?? team.name} · <CountryFlag code={driver.countryCode} className="w-5" /> {driver.nationality}
+              {data.constructorName && data.constructorName + ' · '}{driver && <CountryFlag code={driver.countryCode} className="w-5" />} {recorded.nationality}
             </p>
           </div>
         </div>
@@ -123,10 +143,10 @@ function DriverDetailContent() {
         {/* Stats grid */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
           {[
-            { label: 'Championship', value: data?.position ? `P${data.position}` : '—', sub: data?.points != null ? `${data.points} pts` : '' },
+            { label: 'Championship', value: data.position ? `P${data.position}` : 'Unranked', sub: data.points != null ? `${data.points} pts` : '' },
             { label: 'Season Wins', value: String(wins), sub: `${podiums} podiums` },
             { label: 'DNFs', value: String(dnfs), sub: `${races.length} races` },
-            { label: 'Career Wins', value: data?.careerWins != null ? String(data.careerWins) : '—', sub: data?.careerPoles != null ? `${data.careerPoles} poles` : 'all-time' },
+            { label: 'Career Wins', value: data?.careerWins != null ? String(data.careerWins) : '—', sub: data?.careerPoles != null ? `${data.careerPoles} poles · all-time` : 'all-time' },
           ].map(({ label, value, sub }) => (
             <div key={label} className="glass min-w-0 rounded-xl p-3 sm:p-5 border-t-2" style={{ borderTopColor: accentColour }}>
               <div className="text-xs uppercase tracking-normal sm:tracking-wider text-ink-muted mb-1 wrap-anywhere">{label}</div>
@@ -165,25 +185,18 @@ function DriverDetailContent() {
               {season} Race Results · {races.length} Rounds
             </div>
           </div>
-          {isLoading ? (
-            <div className="divide-y divide-white/[0.04]">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="px-7 py-4 animate-pulse">
-                  <div className="h-4 bg-white/5 rounded w-2/3" />
-                </div>
-              ))}
-            </div>
-          ) : (
+          {data.rounds === null ? <p className="p-5 text-ink-muted">Race results temporarily unavailable.</p> : (
             <div className="divide-y divide-white/[0.04]">
               {races.map((r, i) => {
                 const cum = cumulative[i]
                 const isWin = r.pos === 1
                 const isPodium = r.pos !== null && r.pos <= 3
                 return (
-                  <div key={r.round} className={`flex items-center gap-4 px-7 py-3.5 ${isWin ? 'bg-yellow-500/[0.05]' : ''}`}>
+                  <div key={r.round} className={`flex items-center gap-2 sm:gap-4 px-3 py-3.5 sm:px-7 ${isWin ? 'bg-yellow-500/[0.05]' : ''}`}>
                     <span className="text-xs text-ink-muted w-6 text-right tabular-nums">{r.round}</span>
                     <div className="flex-1 min-w-0">
                       <span className="text-sm font-medium text-white">{r.gp}</span>
+                      {r.constructorName && <p className="text-xs text-ink-muted">{r.constructorName}{r.number && ' · #' + r.number}</p>}
                     </div>
                     <div
                       className="text-base font-bold tabular-nums w-12 text-right"
@@ -199,7 +212,7 @@ function DriverDetailContent() {
                     </div>
                     {isWin && <span className="text-xs text-brand font-bold">WIN</span>}
                     {!isWin && isPodium && <span className="text-xs text-brand font-bold">PDM</span>}
-                    {!isWin && !isPodium && <span className="w-9" />}
+                    {!isWin && !isPodium && <span className="hidden w-9 sm:block" />}
                   </div>
                 )
               })}

@@ -90,13 +90,14 @@ export function ReplayPlayer({ data, cue }: { data: ReplayData; cue?: { lap: num
   )
 }
 
-export default function RaceReplay() {
+export default function RaceReplay({ initialRound }: { initialRound?: string | null }) {
   const { season } = useStatisticsSeason()
   const [selected, setSelected] = useState<{ season: number; round: string } | null>(null)
   const [loaded, setLoaded] = useState<{ season: number; round: string } | null>(null)
   const { data: schedule } = useSWR(seasonUrl('/api/schedule', season), fetchJson<ScheduleResponse>, { refreshInterval: 600_000 })
   const races = schedule?.races.filter(race => raceDayPassed(race)) ?? []
-  const round = selected?.season === season && races.some(race => race.round === selected.round) ? selected.round : races.at(-1)?.round
+  const requested = selected?.season === season ? selected.round : initialRound
+  const round = races.find(race => race.round === requested)?.round ?? races.at(-1)?.round
   const loadKey = loaded?.season === season && loaded.round === round && season >= 2023 ? seasonUrl(`/api/replay?round=${encodeURIComponent(loaded.round)}`, season) : null
   const { data, error, isLoading } = useSWR(loadKey, fetchJson<ReplayData>, { revalidateOnFocus: false, errorRetryCount: 0 })
 

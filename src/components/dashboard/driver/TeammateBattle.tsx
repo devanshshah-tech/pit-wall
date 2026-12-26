@@ -7,7 +7,7 @@ import { fetchJson } from '@/lib/api-client'
 import { seasonUrl } from '@/lib/season'
 import { useStatisticsSeason } from '@/lib/use-season'
 import { usePitWallStore } from '@/lib/store'
-import { constructorColour, isProfileDriver, selectableDrivers, TEAMS } from '@/lib/teams'
+import { historicalConstructorColour, isProfileDriver, selectableDrivers, TEAMS } from '@/lib/teams'
 import type { HeadToHead } from '@/lib/comparison'
 import type { StandingsResponse } from '@/types/jolpica'
 
@@ -24,14 +24,14 @@ export default function TeammateBattle() {
   const constructor = myStanding?.Constructors.at(-1)?.constructorId
   const all = standings.length ? standings.filter(item => item.Driver.code && !isProfileDriver(item.Driver, driverCode)).map(item => ({
     id: item.Driver.driverId, code: item.Driver.code, name: `${item.Driver.givenName} ${item.Driver.familyName}`, points: item.points, wins: item.wins,
-    colour: constructorColour(item.Constructors.at(-1)?.constructorId), teammate: Boolean(constructor && item.Constructors.at(-1)?.constructorId === constructor),
+    colour: historicalConstructorColour(item.Constructors.at(-1)?.constructorId ?? '', season) ?? '#8995A7', teammate: Boolean(constructor && item.Constructors.at(-1)?.constructorId === constructor),
   })) : (season >= 2026 && season <= 2027 ? selectableDrivers(season) : []).filter(driver => driver.code !== driverCode).map(driver => ({
     id: driver.code, code: driver.code, name: `${driver.firstName} ${driver.lastName}`, points: null, wins: null, colour: TEAMS[driver.teamId].primary, teammate: driver.teamId === teamId,
   }))
   const rival = all.find(item => selection?.season === season && item.id === selection.id) ?? all.find(item => item.teammate) ?? all[0]
   const comparisonKey = rival && myStanding && showHeadToHead ? seasonUrl(`/api/compare?first=${encodeURIComponent(driverCode)}&second=${encodeURIComponent(rival.code)}&firstId=${encodeURIComponent(myStanding.Driver.driverId)}&secondId=${encodeURIComponent(rival.id)}`, season) : null
   const { data: comparison, error: comparisonError, isLoading } = useSWR(comparisonKey, fetchJson<ComparisonResponse>, { revalidateOnFocus: false, errorRetryCount: 1 })
-  if (data && !data.driversUnavailable && !myStanding) return <section className="glass rounded-2xl p-4 sm:p-6 border-t-2 border-t-accent"><h2 className="text-xl font-bold">Teammate battle · {season}</h2><p className="mt-2 text-sm text-ink-muted">Your favorite driver has no published standings in this season.</p></section>
+  if (data && !data.driversUnavailable && !myStanding) return <p className="p-5 text-sm text-ink-muted">Comparisons will be available once your driver has published results in {season}.</p>
   if (!rival) return null
   const showGrid = !comparison?.qualifying?.compared && Boolean(comparison?.grid?.compared)
 

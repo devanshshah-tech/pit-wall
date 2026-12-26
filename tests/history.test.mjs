@@ -21,6 +21,14 @@ test('pinned historical archive has the complete racing calendar and valid resul
       assert.equal(entry.race.season, String(year))
       assert.ok(entry.Results.length)
       assert.ok(entry.Results.every(result => result.Driver.driverId && result.Constructor.constructorId))
+      // OpenF1 uses a car number within one session. Earlier races include shared drives.
+      if (year >= 2023) {
+        const numbers = new Set()
+        for (const result of entry.Results) {
+          assert.ok(!numbers.has(result.number), `${year} round ${entry.race.round} #${result.number}`)
+          numbers.add(result.number)
+        }
+      }
       const layout = entry.race.layout
       assert.ok(layout.id && [layout.lengthKm, layout.turns, layout.laps, layout.distanceKm].every(value => Number.isFinite(value) && value > 0))
       layoutIds.add(layout.id)
@@ -40,6 +48,29 @@ test('pinned historical archive has the complete racing calendar and valid resul
     assert.match(geometry.path, /^[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\s-]+$/)
     if (geometry.transform !== null) assert.match(geometry.transform, /^translate\([-+\d.eE,\s]+\)$/)
   }
+})
+
+test('shared numbers, champions and team changes use the recorded driver and race', async () => {
+  const expected = [
+    [2022, 'sebastian-vettel', '5', 'Aston Martin'],
+    [2024, 'daniel-ricciardo', '3', 'RB'],
+    [2024, 'max-verstappen', '1', 'Red Bull'],
+    [2024, 'lewis-hamilton', '44', 'Mercedes'],
+    [2025, 'lewis-hamilton', '44', 'Ferrari'],
+    [2025, 'gabriel-bortoleto', '5', 'Kick Sauber'],
+    [2026, 'gabriel-bortoleto', '5', 'Audi'],
+    [2026, 'max-verstappen', '3', 'Red Bull'],
+    [2026, 'lando-norris', '1', 'McLaren'],
+  ]
+  for (const [year, id, number, team] of expected) {
+    const season = await read(year)
+    const entries = season.races.flatMap(race => race.Results.filter(result => result.Driver.driverId === id))
+    assert.ok(entries.length)
+    assert.ok(entries.every(result => result.number === number && result.Constructor.name === team))
+  }
+  const first = await read(1950)
+  const shared = first.races[0].Results.filter(result => result.number === '10')
+  assert.deepEqual(new Set(shared.map(result => result.Driver.driverId)), new Set(['joe-fry', 'brian-shawe-taylor']))
 })
 
 test('archive retains early records and applies current driver identity without abbreviation collisions', async () => {

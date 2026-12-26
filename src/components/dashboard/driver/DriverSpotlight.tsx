@@ -48,7 +48,7 @@ function StatCell({
 }
 
 export default function DriverSpotlight() {
-  const { season, selectedSeason } = useStatisticsSeason()
+  const { season } = useStatisticsSeason()
   const { driverCode, teamId, accentColour } = usePitWallStore()
   const driver = DRIVERS.find(d => d.code === driverCode)
   const team = TEAMS[teamId]
@@ -69,8 +69,18 @@ export default function DriverSpotlight() {
   const careerWins = data?.careerWins != null ? `${data.careerWins}` : dash
   const careerPoles = data?.careerPoles != null ? `${data.careerPoles}` : dash
   const form = data?.form ?? []
-  const number = driverNumberForSeason(driver, selectedSeason) ?? (selectedSeason === season ? data?.raceNumber : null)
-  const teamName = selectedSeason === season ? data?.constructorName : team.name
+  const number = data?.raceNumber ?? driverNumberForSeason(driver, season)
+  const teamName = data?.constructorName
+
+  if (!data?.position) {
+    return (
+      <section className="glass rounded-2xl p-5">
+        <h2 className="text-xl font-bold">{driver.firstName} {driver.lastName}</h2>
+        <p className="mt-2 text-sm text-ink-muted">{error ? 'Driver statistics temporarily unavailable.' : !data ? 'Loading driver results…' : `No published results for this driver in ${season}.`}</p>
+        <Link className="dashboard-link mt-3" href="/archive">Explore driver history <ArrowRight size={16} /></Link>
+      </section>
+    )
+  }
 
   return (
     <Reveal className="space-y-5">

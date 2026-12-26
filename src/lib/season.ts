@@ -19,6 +19,18 @@ export function seasonFinished(races: { date: string }[], today: string): boolea
   return races.length > 0 && races.every(race => /^\d{4}-\d{2}-\d{2}$/.test(race.date) && race.date < today)
 }
 
-export function automaticSeason(year: number, completed: boolean, nextScheduleAvailable: boolean): number {
-  return completed && nextScheduleAvailable ? year + 1 : year
+export function openingWeek(races: { date: string; weekendStart?: string; FirstPractice?: { date: string } }[]) {
+  const first = races.map(race => race.weekendStart ?? race.FirstPractice?.date ?? race.date)
+    .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort()[0]
+  if (!first) return null
+  const date = new Date(first + 'T00:00:00Z')
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== first) return null
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7)
+  return date.toISOString().slice(0, 10)
+}
+
+export function automaticSeason(today: string, races: Parameters<typeof openingWeek>[0]): number {
+  const year = Number(today.slice(0, 4))
+  const start = openingWeek(races)
+  return start && today >= start ? year : year - 1
 }

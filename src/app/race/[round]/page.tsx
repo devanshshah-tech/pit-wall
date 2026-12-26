@@ -11,8 +11,10 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { Suspense } from 'react'
 import useSWR from 'swr'
 import { ArrowLeft } from 'lucide-react'
-import { constructorColour } from '@/lib/teams'
+import { historicalConstructorColour } from '@/lib/teams'
 import { fetchJson } from '@/lib/api-client'
+import { useSeason } from '@/lib/use-season'
+import Link from 'next/link'
 
 interface RaceData {
   race: JolpicaRaceResult | null
@@ -25,7 +27,8 @@ function RaceDetailContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const round = params.round as string
-  const season = searchParams.get('season') ?? '2026'
+  const { season: active } = useSeason()
+  const season = searchParams.get('season') ?? String(active)
 
   const { data, isLoading } = useSWR(
     `/api/race/${round}?season=${season}`,
@@ -41,7 +44,7 @@ function RaceDetailContent() {
 
   const winner = results[0]
   const fastestLap = results.find(r => r.FastestLap?.rank === '1')
-  const winnerColour = winner ? constructorColour(winner.Constructor.constructorId) : '#E30118'
+  const winnerColour = winner ? historicalConstructorColour(winner.Constructor.constructorId, Number(season)) ?? '#8995A7' : '#E30118'
 
   return (
     <div className="min-h-screen bg-canvas text-white">
@@ -56,6 +59,7 @@ function RaceDetailContent() {
         </button>
         <span className="text-ink-muted">·</span>
         <span className="text-ink-muted text-sm">Round {round} · {season}</span>
+        {Number(season) < active && <Link className="dashboard-link ml-auto" href={'/archive?season=' + season + '&view=races'}>F1 Archive</Link>}
       </header>
 
       <main className="max-w-[80rem] mx-auto px-[clamp(1rem,5vw,5rem)] py-10 space-y-10">
@@ -120,9 +124,9 @@ function RaceDetailContent() {
                   {/* P2 P3 inline */}
                   <div className="flex gap-3 mt-4">
                     {results.slice(1, 3).map((r, i) => {
-                      const col = constructorColour(r.Constructor.constructorId)
+                      const col = historicalConstructorColour(r.Constructor.constructorId, Number(season)) ?? '#8995A7'
                       return (
-                        <div key={r.Driver.code} className="rounded-lg px-3 py-2 bg-white/[0.04] border" style={{ borderColor: `${col}33` }}>
+                        <div key={r.Driver.driverId} className="rounded-lg px-3 py-2 bg-white/[0.04] border" style={{ borderColor: `${col}33` }}>
                           <div className="text-[10px] text-ink-muted uppercase tracking-wider mb-0.5">P{i + 2}</div>
                           <div className="text-sm font-bold" style={{ color: col }}>{r.Driver.code}</div>
                           <div className="text-[10px] text-ink-muted">{r.Constructor.name}</div>

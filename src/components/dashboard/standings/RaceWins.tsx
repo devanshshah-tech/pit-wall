@@ -1,4 +1,4 @@
-import { constructorColour } from '@/lib/teams'
+import { historicalConstructorColour } from '@/lib/teams'
 import type { JolpicaConstructorStanding, JolpicaDriverStanding } from '@/types/jolpica'
 
 export default function RaceWins({ season, constructors, drivers }: {
@@ -11,13 +11,13 @@ export default function RaceWins({ season, constructors, drivers }: {
     ? drivers.filter(driver => Number(driver.wins) > 0).map(driver => ({
       id: driver.Driver.driverId,
       name: `${driver.Driver.givenName} ${driver.Driver.familyName}`,
-      colour: constructorColour(driver.Constructors.at(-1)?.constructorId),
+      colour: historicalConstructorColour(driver.Constructors.at(-1)?.constructorId ?? '', season) ?? '#8995A7',
       wins: Number(driver.wins),
     }))
     : constructors.map(team => ({
       id: team.Constructor.constructorId,
       name: team.Constructor.name,
-      colour: constructorColour(team.Constructor.constructorId),
+      colour: historicalConstructorColour(team.Constructor.constructorId, season) ?? '#8995A7',
       wins: Number(team.wins),
     }))
 

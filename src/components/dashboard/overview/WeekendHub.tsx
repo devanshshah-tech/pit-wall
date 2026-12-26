@@ -1,6 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useSeason } from '@/lib/use-season'
+import { moments } from '@/lib/race-moments'
 import useSWR from 'swr'
 import { CalendarDays, Clock3, Flag, Trophy } from 'lucide-react'
 import { fetchJson } from '@/lib/api-client'
@@ -8,7 +11,7 @@ import { circuitPhoto } from '@/lib/circuit-photos'
 import { CircuitPhotoCredit, CircuitPhotoImage } from '@/components/ui/CircuitPhoto'
 import { seasonUrl } from '@/lib/season'
 import { formatRaceDate, nextWeekendSession, raceDayPassed, sessionStatus, weekendSessions } from '@/lib/race-time'
-import { constructorColour } from '@/lib/teams'
+import { historicalConstructorColour } from '@/lib/teams'
 import { useWeekendSelection } from '@/lib/use-weekend-selection'
 import RaceClassification from '@/components/dashboard/last-race/RaceClassification'
 import type { JolpicaRaceResult, ScheduleResponse } from '@/types/jolpica'
@@ -27,6 +30,7 @@ interface Props {
 }
 
 export default function WeekendHub({ schedule }: Props) {
+  const { archived } = useSeason()
   const { selection, setSelection } = useWeekendSelection()
   const [utc, setUtc] = useState(false)
   const [showCircuit, setShowCircuit] = useState(false)
@@ -59,6 +63,7 @@ export default function WeekendHub({ schedule }: Props) {
   if (!race) return null
 
   const selectedPhoto = selectedRound === race.round ? circuitPhoto(race.Circuit.circuitId) : undefined
+  const decision = archived && moments.find(item => item.season === season && item.round === race.round)
 
   const timezone = utc ? 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone
   const formatTime = (start: string) => new Intl.DateTimeFormat(undefined, {
@@ -129,13 +134,17 @@ export default function WeekendHub({ schedule }: Props) {
               {podium.length ? podium.map(item => (
                 <div key={`${item.Driver.driverId}:${item.position}:${item.number}`} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
                   <span className="font-bold text-accent">P{item.position}</span>
-                  <span className="w-1 h-8 rounded-full" style={{ background: constructorColour(item.Constructor?.constructorId) }} />
+                  <span className="w-1 h-8 rounded-full" style={{ background: historicalConstructorColour(item.Constructor.constructorId, season) ?? '#8995A7' }} />
                   <div className="min-w-0"><p className="font-semibold text-white">{item.Driver.givenName} {item.Driver.familyName}</p><p className="text-xs text-ink-muted">{item.Constructor.name}</p></div>
                 </div>
               )) : <p className="text-sm text-ink-muted" role="status">{resultsLoading ? 'Loading results…' : resultsError ? 'Results temporarily unavailable.' : 'No results published yet.'}</p>}
             </div>
           )}
-          <button type="button" aria-expanded={showCircuit} aria-controls="weekend-circuit" onClick={() => setShowCircuit(value => !value)} className="dashboard-link min-h-8">{showCircuit ? 'Hide circuit guide' : 'Explore this circuit'}</button>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <button type="button" aria-expanded={showCircuit} aria-controls="weekend-circuit" onClick={() => setShowCircuit(value => !value)} className="dashboard-link min-h-8">{showCircuit ? 'Hide circuit guide' : 'Explore this circuit'}</button>
+            {archived && season >= 2023 && <Link className="dashboard-link" href={`/archive?season=${season}&view=replay&round=${race.round}`}>Replay this race</Link>}
+            {decision && <Link className="dashboard-link" href={'/moments/' + decision.slug}>Make your call</Link>}
+          </div>
           {!showCircuit && !resultsEligible && <CircuitCard race={race} compact />}
         </div>
 
