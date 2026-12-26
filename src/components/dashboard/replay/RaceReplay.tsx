@@ -90,24 +90,27 @@ export function ReplayPlayer({ data, cue }: { data: ReplayData; cue?: { lap: num
   )
 }
 
-export default function RaceReplay({ initialRound }: { initialRound?: string | null }) {
+export default function RaceReplay({ initialRound, autoLoad }: { initialRound?: string | null; autoLoad?: boolean }) {
   const { season } = useStatisticsSeason()
   const [selected, setSelected] = useState<{ season: number; round: string } | null>(null)
-  const [loaded, setLoaded] = useState<{ season: number; round: string } | null>(null)
+  const [loaded, setLoaded] = useState<{ season: number; round: string } | null>(
+    autoLoad && initialRound ? { season, round: initialRound } : null,
+  )
   const { data: schedule } = useSWR(seasonUrl('/api/schedule', season), fetchJson<ScheduleResponse>, { refreshInterval: 600_000 })
   const races = schedule?.races.filter(race => raceDayPassed(race)) ?? []
   const requested = selected?.season === season ? selected.round : initialRound
   const round = races.find(race => race.round === requested)?.round ?? races.at(-1)?.round
   const loadKey = loaded?.season === season && loaded.round === round && season >= 2023 ? seasonUrl(`/api/replay?round=${encodeURIComponent(loaded.round)}`, season) : null
   const { data, error, isLoading } = useSWR(loadKey, fetchJson<ReplayData>, { revalidateOnFocus: false, errorRetryCount: 0 })
+  const matching = data && data.season === season && data.round === round
 
   return (
     <section aria-labelledby="replay-title" className="glass rounded-2xl p-5 md:p-8 border-t-2 border-t-accent">
       <h2 id="replay-title" className="text-2xl font-bold text-white">Race replay · {season}</h2><p className="text-sm text-ink-muted mt-1">Replay historical timing at your own speed. Available for recorded races since 2023.</p>
       {season < 2023 || races.length === 0 ? <p className="mt-5 text-ink-muted">No eligible historical races in this season.</p> : <div className="flex flex-wrap gap-3 items-end mt-5"><div className="flex flex-col gap-1 w-full sm:w-auto"><label htmlFor="replay-round" className="text-xs text-ink-muted">Select a race</label><select id="replay-round" value={round} onChange={event => setSelected({ season, round: event.target.value })} className="bg-surface border border-white/20 rounded-lg px-3 py-2 text-white">{races.map(race => <option key={race.round} value={race.round}>{race.raceName}</option>)}</select></div><button type="button" onClick={() => round && setLoaded({ season, round })} className="px-4 py-2 rounded-lg bg-accent/10 border border-accent/50 text-accent font-semibold">Load race replay</button></div>}
       {isLoading && <p role="status" className="text-ink-muted mt-5">Loading recorded timing…</p>}
-      {error && <p role="status" className="text-ink-muted mt-5">Replay data is currently unavailable for this race.</p>}
-      {data && <ReplayPlayer key={`${data.season}-${data.round}`} data={data} />}
+      {(error || (data && !matching)) && <p role="status" className="text-ink-muted mt-5">Replay data is currently unavailable for this race.</p>}
+      {matching && <ReplayPlayer key={`${data.season}-${data.round}`} data={data} />}
     </section>
   )
 }

@@ -99,7 +99,7 @@ function GapChart({ moment }: { moment: RaceMoment }) {
 
 export default function Decision({ moment }: { moment: RaceMoment }) {
   return (
-    <Suspense fallback={<DecisionContent moment={moment} weekly={false} />}>
+    <Suspense fallback={<DecisionContent moment={moment} checkSavedCall={false} />}>
       <DecisionRoute moment={moment} />
     </Suspense>
   )
@@ -107,14 +107,14 @@ export default function Decision({ moment }: { moment: RaceMoment }) {
 
 function DecisionRoute({ moment }: { moment: RaceMoment }) {
   const params = useSearchParams()
-  return <DecisionContent moment={moment} weekly={params.get('via') === 'weekly'} />
+  return <DecisionContent moment={moment} checkSavedCall={params.get('via') === 'weekly' || params.get('review') === '1'} />
 }
 
-function DecisionContent({ moment, weekly }: { moment: RaceMoment; weekly: boolean }) {
+function DecisionContent({ moment, checkSavedCall }: { moment: RaceMoment; checkSavedCall: boolean }) {
   const [attempt, setChoice] = useState<string | null>()
   const hydrated = useHydrated()
   const challenged = hydrated && Boolean(challengeFromHash(window.location.hash))
-  const checkHistory = weekly && hydrated && !challenged
+  const checkHistory = checkSavedCall && hydrated && !challenged
   const { data, error } = useCallHistory(checkHistory)
   const saved = checkHistory && (data || error) ? savedCall(moment.slug, data, localCall(moment.slug)) : undefined
   const first = attempt === undefined ? saved?.choice : undefined

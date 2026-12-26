@@ -13,7 +13,7 @@ import type { ScheduleResponse } from '@/types/jolpica'
 import CircuitThumbnail from '@/components/dashboard/CircuitThumbnail'
 import WeekendHub from './WeekendHub'
 
-export default function OverviewSection() {
+export default function OverviewSection({ onCalendar }: { onCalendar?: () => void }) {
   const { season } = useSeason()
   const setSelection = useWeekendSelection(state => state.setSelection)
   const { data, error, isLoading } = useSWR(seasonUrl('/api/schedule', season), fetchJson<ScheduleResponse>, { refreshInterval: 600_000 })
@@ -32,7 +32,7 @@ export default function OverviewSection() {
         <section className="glass rounded-2xl px-4 py-4 sm:px-6" aria-label="Upcoming races">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-lg font-bold">Coming up</h3>
-            <a href="#calendar" className="dashboard-link">View full calendar <ArrowRight size={16} aria-hidden="true" /></a>
+            <a href="#calendar" onClick={onCalendar} className="dashboard-link">View full calendar <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
           <ol className="mt-3 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {upcoming.map((race, index) => (

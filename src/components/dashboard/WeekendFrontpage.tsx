@@ -67,7 +67,11 @@ const WeeklyChallenge = memo(function WeeklyChallenge() {
   )
 })
 
-export default function WeekendFrontpage({ season }: { season: number }) {
+export default function WeekendFrontpage({ season, onCalendar, onReplay }: {
+  season: number
+  onCalendar: () => void
+  onReplay: (round: string) => void
+}) {
   const { data, isLoading, error } = useSWR(seasonUrl('/api/schedule', season), fetchJson<ScheduleResponse>, { refreshInterval: 600_000 })
   const { data: news } = useSWR('/api/intel', fetchJson<NewsResponse>, { refreshInterval: 600_000 })
   const { data: latest } = useSWR(seasonUrl('/api/last-race', season), fetchJson<LastRaceResponse>, { refreshInterval: 600_000 })
@@ -116,7 +120,7 @@ export default function WeekendFrontpage({ season }: { season: number }) {
             {race ? <p className="mt-3 flex items-start gap-2 text-sm leading-relaxed text-ink-secondary"><MapPin size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{race.Circuit.circuitName} · {race.Circuit.Location.country}</p> : <p className="mt-3 max-w-sm text-sm text-ink-secondary">{error ? 'The schedule is temporarily unavailable.' : isLoading ? 'Fetching the published timetable.' : 'The schedule has not been published yet.'}</p>}
             <div className="mt-6 flex flex-wrap gap-2.5">
               {race && <a href="#weekend-hub" onClick={openWeekend} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-brand-ink hover:brightness-110">{next ? 'Open race weekend' : 'View race weekend'}<ArrowDownRight size={16} aria-hidden="true" /></a>}
-              <a href="#calendar" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/45 bg-[#111215] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#292a2d]"><CalendarDays size={16} aria-hidden="true" />Full calendar</a>
+              <a href="#calendar" onClick={onCalendar} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/45 bg-[#111215] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#292a2d]"><CalendarDays size={16} aria-hidden="true" />Full calendar</a>
             </div>
             {photo && <div className="mt-4"><CircuitPhotoCredit photo={photo} /></div>}
           </div>
@@ -145,7 +149,7 @@ export default function WeekendFrontpage({ season }: { season: number }) {
           ) : <p className="py-6 text-sm text-ink-muted">{isLoading ? 'Loading sessions…' : 'Session times are unavailable.'}</p>}
           {race && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4">
             <a href="#weekend-hub" onClick={openWeekend} className="dashboard-link">Session details <ArrowUpRight size={16} aria-hidden="true" /></a>
-            {finale && season >= 2023 && <a href="#replay" className="dashboard-link">Replay finale <Play size={15} aria-hidden="true" /></a>}
+            {finale && season >= 2023 && <a href="#replay" onClick={() => onReplay(finale.round)} className="dashboard-link">Replay finale <Play size={15} aria-hidden="true" /></a>}
           </div>}
         </aside>
       </div>

@@ -28,7 +28,7 @@ const dyn = (loader: Parameters<typeof dynamic>[0]) =>
 
 const DriverSpotlight = dyn(() => import('@/components/dashboard/driver/DriverSpotlight'))
 const TeammateBattle = dyn(() => import('@/components/dashboard/driver/TeammateBattle'))
-const OverviewSection = dyn(() => import('@/components/dashboard/overview/OverviewSection'))
+const OverviewSection = dynamic(() => import('@/components/dashboard/overview/OverviewSection'), { loading: SectionFallback })
 const StandingsSection = dyn(() => import('@/components/dashboard/standings/StandingsSection'))
 const ChampionshipProgression = dyn(() => import('@/components/dashboard/standings/ChampionshipProgression'))
 const LastRaceSection = dyn(() => import('@/components/dashboard/last-race/LastRaceSection'))
@@ -58,6 +58,7 @@ export default function DashboardPage() {
   const controlsRef = useRef<HTMLElement>(null)
   const [showBackToTop, setShowBackToTop] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  const [replay, setReplay] = useState<{ season: number; round: string; request: number }>()
   const [activeSection, setActiveSection] = useState('')
 
   const driver = DRIVERS.find(d => d.code === driverCode)
@@ -165,6 +166,9 @@ export default function DashboardPage() {
 
   if (!mounted || !onboardingComplete) return null
 
+  const openCalendar = () => setCalendarOpen(true)
+  const replayRound = replay?.season === season ? replay.round : undefined
+
   return (
     <div id="dashboard-top" className="dashboard-shell bg-canvas min-h-screen">
 
@@ -189,6 +193,7 @@ export default function DashboardPage() {
                 <a
                   key={link.href}
                   href={link.href}
+                  onClick={link.href === '#calendar' ? openCalendar : undefined}
                   aria-current={activeSection === link.href ? 'location' : undefined}
                   className="flex min-h-9 flex-none items-center rounded-lg px-2.5 text-[.79rem] font-semibold text-ink-muted transition-colors hover:bg-surface-raised hover:text-white focus-visible:outline-offset-[-2px] aria-[current=location]:bg-brand/12 aria-[current=location]:text-brand sm:min-h-10 sm:px-3 sm:text-sm"
                 >
@@ -207,16 +212,18 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-center gap-2 sm:gap-3">{driverPill}{editButton}</div>
         </div>
-        <WeekendFrontpage season={season} />
+        <WeekendFrontpage season={season} onCalendar={openCalendar} onReplay={round => {
+          setReplay(previous => ({ season, round, request: (previous?.request ?? 0) + 1 }))
+        }} />
         <div className="mt-6 mb-7"><StatStrip /></div>
         <div className="flex flex-col gap-8 sm:gap-12">
           <DataAvailability />
-          <section id="overview"><OverviewSection /></section>
+          <section id="overview"><OverviewSection onCalendar={openCalendar} /></section>
           <section id="live"><LiveRaceCentre /></section>
           <section id="driver" className="space-y-6"><DriverSpotlight /><details className="glass rounded-2xl"><summary className="cursor-pointer px-5 py-4 font-semibold">Compare drivers</summary><TeammateBattle /></details></section>
           <section id="standings" className="space-y-6"><StandingsSection /><ChampionshipProgression /></section>
           <section id="last-race"><LastRaceSection /></section>
-          <section id="replay"><RaceReplay /></section>
+          <section id="replay"><RaceReplay key={replay?.request} initialRound={replayRound} autoLoad={Boolean(replayRound)} /></section>
           <section id="calendar" className="glass rounded-2xl">
             <button type="button" className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left font-semibold" aria-expanded={calendarOpen} aria-controls="season-calendar" onClick={() => setCalendarOpen(open => !open)}>
               {season} calendar <span className="text-sm text-brand">{calendarOpen ? 'Hide rounds' : 'View all rounds'}</span>

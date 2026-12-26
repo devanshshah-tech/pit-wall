@@ -24,9 +24,10 @@ export default function MomentsPage() {
 function Calls() {
   const { data, error, calls, weekly } = useWeeklyCalls()
   const hydrated = useHydrated()
-  const failed = hydrated && new URLSearchParams(window.location.search).get('login') === 'failed'
-  const requested = useSearchParams().get('season')
-  const [season, setSeason] = useState(moments.some(item => String(item.season) === requested) ? requested! : 'all')
+  const params = useSearchParams()
+  const failed = hydrated && params.get('login') === 'failed'
+  const requested = params.get('season')
+  const season = requested && moments.some(item => String(item.season) === requested) ? requested : 'all'
   const [unanswered, setUnanswered] = useState(false)
   const seasons = [...new Set(moments.map(item => item.season))].sort((a, b) => b - a)
   const answered = calls.filter(call => call.choice !== undefined)
@@ -60,7 +61,10 @@ function Calls() {
       </section>
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-sm">Season
-          <select className="rounded-lg border border-border bg-surface px-3 py-2" value={season} onChange={event => setSeason(event.target.value)}>
+          <select className="rounded-lg border border-border bg-surface px-3 py-2" value={season} onChange={event => {
+            const value = event.target.value
+            window.history.replaceState(null, '', value === 'all' ? '/moments' : '/moments?season=' + value)
+          }}>
             <option value="all">All seasons</option>
             {seasons.map(year => <option key={year} value={year}>{year}</option>)}
           </select>
@@ -83,7 +87,7 @@ function Calls() {
               {time && <p className="mt-1 text-ink-muted">{new Date(time).toLocaleDateString()}</p>}
             </div>}
             {challenge && <a className="dashboard-link mr-4" href={'/moments/' + item.slug + '#challenge=' + challenge}>Open challenge</a>}
-            <Link className="dashboard-link" href={'/moments/' + item.slug}>{choice === undefined ? 'Make your call' : 'Replay and challenge a friend'}</Link>
+            <Link className="dashboard-link" href={'/moments/' + item.slug + (choice === undefined ? '' : '?review=1')}>{choice === undefined ? 'Make your call' : 'Replay and challenge a friend'}</Link>
           </article>
         ))}
       </div>
