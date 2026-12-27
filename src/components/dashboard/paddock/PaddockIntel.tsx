@@ -39,36 +39,33 @@ function NewsCard({ item, source, accentColour, mine, featured, className }: New
       href={item.link}
       target="_blank"
       rel="noopener noreferrer"
-      className={`photo-ink group relative overflow-hidden rounded-2xl no-underline flex flex-col justify-end ${className ?? ''}`}
+      className={`group relative overflow-hidden rounded-2xl border border-border bg-surface no-underline flex flex-col ${className ?? ''}`}
       style={{
         boxShadow: mine ? `0 0 0 2px ${accentColour}, 0 0 28px ${accentColour}44` : undefined,
       }}
     >
-      {/* Image / gradient fallback */}
-      {item.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={item.image}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
-        />
-      ) : (
-        <div
-          className="absolute inset-0"
-          style={{ background: `linear-gradient(135deg, ${accentColour}33, rgba(20,20,20,0.9))` }}
-        >
-          <Newspaper size={36} className="absolute top-5 right-5 text-ink-muted" />
-        </div>
-      )}
+      <div className={`relative flex-1 overflow-hidden ${featured ? 'min-h-48' : 'min-h-24'}`}>
+        {item.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.image}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+          />
+        ) : (
+          <div
+            className="absolute inset-0"
+            style={{ backgroundColor: `${accentColour}33` }}
+          >
+            <Newspaper size={36} className="absolute top-5 right-5 text-ink-muted" />
+          </div>
+        )}
 
-      {/* Legibility scrim */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent" />
-      <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl pointer-events-none" />
+      </div>
 
-      {/* Content */}
-      <div className={`relative z-[1] ${featured ? 'p-7 md:p-9' : 'p-5'}`}>
+      <div className={featured ? 'p-5 md:p-7' : 'p-4'}>
         <div className="flex items-center gap-2.5 mb-2.5 flex-wrap">
           <span
             className="text-[11px] font-bold tracking-widest uppercase px-2.5 py-1 rounded"
@@ -83,7 +80,7 @@ function NewsCard({ item, source, accentColour, mine, featured, className }: New
         </div>
 
         <h3
-          className={`font-bold text-white leading-tight ${
+          className={`font-bold text-white leading-tight break-words ${
             featured ? 'text-2xl md:text-4xl' : 'text-base md:text-lg line-clamp-3'
           }`}
         >
@@ -156,7 +153,7 @@ export default function PaddockIntel() {
         </RevealItem>
       ) : (
         <RevealItem>
-          <div className="grid grid-cols-1 md:grid-cols-3 auto-rows-[12rem] md:auto-rows-[13rem] gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 md:auto-rows-[minmax(13rem,auto)] gap-4">
             {items.map((it, i) => (
               <NewsCard
                 key={i}
