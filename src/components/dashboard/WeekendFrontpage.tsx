@@ -4,7 +4,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useWeeklyCalls } from '@/lib/use-weekly-calls'
 import { usePitWallStore } from '@/lib/store'
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Flag, MapPin, Newspaper, Play, Trophy } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Flag, MapPin, Newspaper, Play, Trophy, Check, Sparkles } from 'lucide-react'
+import { useLeagueList } from '@/lib/use-leagues'
 import { memo, useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { fetchJson } from '@/lib/api-client'
@@ -25,7 +26,6 @@ const sessionTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour:
 
 const shortcuts = [
   { title: 'Race replay', detail: 'Revisit the timing and race control', href: '#replay', icon: Play },
-  { title: 'Predictions', detail: 'Pick the podium with friends', href: '#predictions', icon: Trophy },
   { title: 'Paddock intel', detail: 'Catch up between race weekends', href: '#paddock', icon: Newspaper },
 ]
 
@@ -67,9 +67,37 @@ const WeeklyChallenge = memo(function WeeklyChallenge() {
   )
 })
 
-export default function WeekendFrontpage({ season, onCalendar, onReplay }: {
+const deadlineTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+
+function PredictionShortcut({ season, now, onOpen }: { season: number; now: number; onOpen: () => void }) {
+  const { data, error, mutate } = useLeagueList(season)
+  const prompt = data?.nextPrediction
+  const expired = Boolean(prompt && Date.parse(prompt.deadline) <= now)
+  useEffect(() => {
+    if (expired) void mutate()
+  }, [expired, mutate])
+  const upcoming = expired || error ? null : prompt
+  const active = Boolean(upcoming && !upcoming.saved)
+  const Icon = upcoming?.saved ? Check : Trophy
+  return (
+    <a href="#predictions" onClick={onOpen} className={`group glass flex min-w-0 items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors hover:bg-surface-raised ${active ? 'prediction-shortcut' : ''}`}>
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${active ? 'bg-current/10' : 'bg-accent/10 text-accent'}`}><Icon size={19} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="flex items-center gap-1.5 text-sm font-bold">Predictions {active && <Sparkles size={15} aria-hidden="true" />}</h3>
+        {upcoming ? <>
+          <p className="mt-0.5 text-sm font-semibold text-white">{upcoming.saved ? 'Pick saved' : 'Pick the podium'} · {upcoming.name.replace(' Grand Prix', ' GP')}</p>
+          <p className="mt-0.5 text-xs text-ink-secondary">{upcoming.saved ? 'Edit until' : 'Closes'} {deadlineTime.format(new Date(upcoming.deadline))}</p>
+        </> : <p className="mt-0.5 text-xs text-ink-muted">{error ? 'Check league availability' : data?.nextPrediction === null ? 'View league standings' : 'View prediction leagues'}</p>}
+      </div>
+      <ArrowUpRight size={16} className="shrink-0" aria-hidden="true" />
+    </a>
+  )
+}
+
+export default function WeekendFrontpage({ season, onCalendar, onPredictions, onReplay }: {
   season: number
   onCalendar: () => void
+  onPredictions: () => void
   onReplay: (round: string) => void
 }) {
   const { data, isLoading, error } = useSWR(seasonUrl('/api/schedule', season), fetchJson<ScheduleResponse>, { refreshInterval: 600_000 })
@@ -157,6 +185,7 @@ export default function WeekendFrontpage({ season, onCalendar, onReplay }: {
         ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
         : 'grid gap-3 sm:grid-cols-2 lg:has-[>section]:grid-cols-3 lg:has-[>section]:grid-rows-2'}>
         <WeekendCall races={races} driverCode={driverCode} now={now} last={last} isFinale={!next} />
+        <PredictionShortcut season={season} now={now} onOpen={onPredictions} />
         <WeeklyChallenge />
         {shortcuts.map(({ title, detail, href, icon: Icon }) => (
           <a key={href} href={href} className="group glass flex min-w-0 items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors hover:bg-surface-raised">

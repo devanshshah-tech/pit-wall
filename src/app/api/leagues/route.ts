@@ -11,7 +11,7 @@ import { sessionStart } from '@/lib/race-time'
 import { selectableDrivers } from '@/lib/teams'
 import { readBoundedText } from '@/lib/bounded-response'
 import type { JolpicaRace } from '@/types/jolpica'
-import type { LeagueDetail, LeagueDriver, Podium } from '@/lib/league-types'
+import type { LeagueDetail, LeagueDriver, LeagueListResponse, LeagueSummary, Podium } from '@/lib/league-types'
 import { getDriverStandings } from '@/lib/standings'
 import { getSeasonRaceResults } from '@/lib/season-results'
 
@@ -49,6 +49,24 @@ async function competitionSchedule() {
   if (!seasonFinished(current.races, today)) return current
   const next = await getSchedule(year + 1)
   return next.races.length ? next : current
+}
+
+async function nextPrediction(db: DbQuery, league: LeagueSummary, races: JolpicaRace[]): Promise<LeagueListResponse['nextPrediction']> {
+  const now = Date.now()
+  const upcoming = races.filter(race => Date.parse(deadline(race)) > now)
+  if (!upcoming.length) return null
+  const limits = await db.query<{ round: number; lock_at: Date | string; saved: boolean }>(`
+    SELECT r.round, r.lock_at, p.member_id IS NOT NULL AS saved
+    FROM pw_rounds r LEFT JOIN pw_predictions p
+      ON p.league_id = r.league_id AND p.round = r.round AND p.member_id = $2 AND p.updated_at < r.lock_at
+    WHERE r.league_id = $1`, [league.id, league.memberId])
+  for (const race of upcoming) {
+    const round = Number(race.round)
+    const limit = limits.find(item => item.round === round)
+    const end = Math.min(Date.parse(deadline(race)), limit ? new Date(limit.lock_at).getTime() : Infinity)
+    if (end > now) return { round, name: race.raceName, deadline: new Date(end).toISOString(), saved: Boolean(limit?.saved) }
+  }
+  return null
 }
 
 async function eligibleDrivers(season: number): Promise<LeagueDriver[]> {
@@ -147,7 +165,9 @@ export async function POST(request: NextRequest) {
           [result.hash, schedule.season, Number(weekend.round)]).catch(() => {})
       }
       const leagues = (await listLeagues(db, result.hash)).filter(league => !league.global || league.id === result.leagueId)
-      return withSession(request, db, { configured: true, local: localLeagueMode(request.nextUrl.hostname), leagueId: result.leagueId, leagues }, result.token ?? token)
+      const global = leagues.find(league => league.id === result.leagueId)
+      const prompt = global ? await nextPrediction(db, global, schedule.races).catch(() => undefined) : undefined
+      return withSession(request, db, { configured: true, local: localLeagueMode(request.nextUrl.hostname), leagueId: result.leagueId, leagues, nextPrediction: prompt }, result.token ?? token)
     }
     await limitMutation(db, mutationBucket(request), 40)
     if (body.action === 'create') {

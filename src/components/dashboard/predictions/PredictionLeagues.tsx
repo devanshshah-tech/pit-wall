@@ -1,15 +1,15 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { Copy, Link2, Trophy, Users } from 'lucide-react'
 import { usePitWallStore } from '@/lib/store'
 import { fetchJson } from '@/lib/api-client'
 import { useSeason } from '@/lib/use-season'
+import { useLeagueList } from '@/lib/use-leagues'
 import { inviteFromFragment, leagueInvitePath } from '@/lib/league-invite'
 import type { LeagueDetail, LeagueSummary, LeagueRound, Podium } from '@/lib/league-types'
 
-interface LeagueListResponse { configured: boolean; local?: boolean; leagues: LeagueSummary[]; leagueId?: string }
 interface LeagueDetailResponse { configured: boolean; detail: LeagueDetail }
 interface ActionResponse { leagueId?: string; invite?: string; saved?: boolean; error?: string }
 
@@ -18,19 +18,6 @@ async function sendAction(body: object): Promise<ActionResponse> {
   const data = await response.json() as ActionResponse
   if (!response.ok) throw new Error(data.error ?? 'Request failed')
   return data
-}
-
-async function enroll(): Promise<LeagueListResponse> {
-  const request = async () => {
-    const response = await fetch('/api/leagues', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'enroll' }), signal: AbortSignal.timeout(30_000),
-    })
-    if (!response.ok) throw new Error('League enrollment unavailable')
-    return response.json()
-  }
-  // First visits in two tabs must share the cookie issued by the first response.
-  return navigator.locks ? navigator.locks.request('pit-wall-enrollment', request) : request()
 }
 
 function LeagueSettings({ league, onRemoved }: { league: LeagueSummary; onRemoved: () => Promise<void> }) {
@@ -197,14 +184,15 @@ function LeagueView({ detail, invite, onInvite, onSaved }: { detail: LeagueDetai
   )
 }
 
-export default function PredictionLeagues() {
+export default function PredictionLeagues({ open }: { open: boolean }) {
   const { current, season, automatic } = useSeason()
   const { userName } = usePitWallStore()
   const panel = useRef<HTMLElement>(null)
   const [inView, setInView] = useState(false)
   const [initialInvite] = useState(() => typeof window === 'undefined' ? null : inviteFromFragment(window.location.hash))
   const [invitationPending, setInvitationPending] = useState(Boolean(initialInvite))
-  const [opened, setOpened] = useState(Boolean(initialInvite))
+  const [expanded, setOpened] = useState(Boolean(initialInvite))
+  const opened = open || expanded
   const [selection, setSelection] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [displayName, setDisplayName] = useState(userName)
@@ -214,7 +202,7 @@ export default function PredictionLeagues() {
   const [invite, setInvite] = useState<{ leagueId: string; code: string } | null>(null)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
-  const { data, error, isLoading, mutate } = useSWR(['pit-league', automatic], enroll, { revalidateOnFocus: false, errorRetryCount: 1 })
+  const { data, error, isLoading, mutate } = useLeagueList(automatic)
   const leagues = data?.leagues ?? []
   const leagueId = leagues.find(league => league.id === selection)?.id ?? data?.leagueId ?? leagues[0]?.id
   const { data: leagueResponse, error: detailError, isLoading: detailLoading, mutate: refresh } = useSWR(
@@ -252,6 +240,16 @@ export default function PredictionLeagues() {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Request failed') } finally { setPending(false) }
   }
 
+  const refreshLeague = useCallback(async () => {
+    const updated = await refresh()
+    const prompt = data?.nextPrediction
+    if (!updated || !prompt || updated.detail.league.id !== data.leagueId) return
+    const saved = updated.detail.picks.some(pick => pick.memberId === updated.detail.league.memberId && pick.round === prompt.round)
+    if (saved !== prompt.saved) {
+      await mutate({ ...data, nextPrediction: { ...prompt, saved } }, { revalidate: false })
+    }
+  }, [data, mutate, refresh])
+
   async function onRemoved() {
     const removed = leagueResponse?.detail.league
     if (!removed || !data) return
@@ -272,7 +270,7 @@ export default function PredictionLeagues() {
         {detailError && <p role="status" className="mt-5 text-ink-muted">League details temporarily unavailable. <button type="button" className="text-accent underline" onClick={() => void refresh()}>Retry</button></p>}
         {message && <p role="status" className="mt-4 text-sm text-ink-secondary">{message}</p>}
         <div>
-          {leagueResponse?.detail && <LeagueView key={leagueResponse.detail.league.id} detail={leagueResponse.detail} invite={invite?.leagueId === leagueId ? invite.code : null} onInvite={code => setInvite({ leagueId: leagueResponse.detail.league.id, code })} onSaved={refresh} />}
+          {leagueResponse?.detail && <LeagueView key={leagueResponse.detail.league.id} detail={leagueResponse.detail} invite={invite?.leagueId === leagueId ? invite.code : null} onInvite={code => setInvite({ leagueId: leagueResponse.detail.league.id, code })} onSaved={refreshLeague} />}
           {leagueResponse?.detail && !leagueResponse.detail.league.global && <LeagueSettings key={leagueId} league={leagueResponse.detail.league} onRemoved={onRemoved} />}
         </div>
         <details open={leagues.length === 0 || invitationPending ? true : undefined} className="mt-6 rounded-xl border border-white/10 p-4"><summary className="font-bold cursor-pointer text-white">Create or join a private league</summary>{invitationPending && <p className="text-sm text-ink-muted mt-3">Your invitation code is ready. Enter a display name and choose Join league.</p>}<label className="flex flex-col gap-1 text-sm text-ink-muted mt-4">Your display name<input value={displayName} maxLength={40} onChange={event => setDisplayName(event.target.value)} className="bg-surface border border-white/20 rounded-lg px-3 py-2 text-white" /></label><div className="grid md:grid-cols-2 gap-4 mt-4">

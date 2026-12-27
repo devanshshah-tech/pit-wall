@@ -34,7 +34,7 @@ const ChampionshipProgression = dyn(() => import('@/components/dashboard/standin
 const LastRaceSection = dyn(() => import('@/components/dashboard/last-race/LastRaceSection'))
 const RaceReplay = dynamic(() => import('@/components/dashboard/replay/RaceReplay'), { loading: SectionFallback })
 const LiveRaceCentre = dyn(() => import('@/components/dashboard/live/LiveRaceCentre'))
-const PredictionLeagues = dyn(() => import('@/components/dashboard/predictions/PredictionLeagues'))
+const PredictionLeagues = dynamic(() => import('@/components/dashboard/predictions/PredictionLeagues'), { loading: SectionFallback })
 const CalendarSection = dyn(() => import('@/components/dashboard/calendar/CalendarSection'))
 const PaddockIntel = dyn(() => import('@/components/dashboard/paddock/PaddockIntel'))
 
@@ -58,6 +58,7 @@ export default function DashboardPage() {
   const controlsRef = useRef<HTMLElement>(null)
   const [showBackToTop, setShowBackToTop] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  const [predictionsOpen, setPredictionsOpen] = useState(false)
   const [replay, setReplay] = useState<{ season: number; round: string; request: number }>()
   const [activeSection, setActiveSection] = useState('')
 
@@ -158,15 +159,19 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    const openCalendar = () => { if (window.location.hash === '#calendar') setCalendarOpen(true) }
-    openCalendar()
-    window.addEventListener('hashchange', openCalendar)
-    return () => window.removeEventListener('hashchange', openCalendar)
+    const openDestination = () => {
+      if (window.location.hash === '#calendar') setCalendarOpen(true)
+      if (window.location.hash === '#predictions') setPredictionsOpen(true)
+    }
+    openDestination()
+    window.addEventListener('hashchange', openDestination)
+    return () => window.removeEventListener('hashchange', openDestination)
   }, [])
 
   if (!mounted || !onboardingComplete) return null
 
   const openCalendar = () => setCalendarOpen(true)
+  const openPredictions = () => setPredictionsOpen(true)
   const replayRound = replay?.season === season ? replay.round : undefined
 
   return (
@@ -195,7 +200,7 @@ export default function DashboardPage() {
                 <a
                   key={link.href}
                   href={link.href}
-                  onClick={link.href === '#calendar' ? openCalendar : undefined}
+                  onClick={link.href === '#calendar' ? openCalendar : link.href === '#predictions' ? openPredictions : undefined}
                   aria-current={activeSection === link.href ? 'location' : undefined}
                   className="flex min-h-9 flex-none items-center rounded-lg px-2.5 text-[.79rem] font-semibold text-ink-muted transition-colors hover:bg-surface-raised hover:text-white focus-visible:outline-offset-[-2px] aria-[current=location]:bg-brand/12 aria-[current=location]:text-brand sm:min-h-10 sm:px-3 sm:text-sm"
                 >
@@ -214,7 +219,7 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-center gap-2 sm:gap-3">{driverPill}{editButton}</div>
         </div>
-        <WeekendFrontpage season={season} onCalendar={openCalendar} onReplay={round => {
+        <WeekendFrontpage season={season} onCalendar={openCalendar} onPredictions={openPredictions} onReplay={round => {
           setReplay(previous => ({ season, round, request: (previous?.request ?? 0) + 1 }))
         }} />
         <div className="mt-6 mb-7"><StatStrip /></div>
@@ -232,7 +237,7 @@ export default function DashboardPage() {
             </button>
             <div id="season-calendar" hidden={!calendarOpen} className="p-3 sm:p-5">{calendarOpen && <CalendarSection />}</div>
           </section>
-          <section id="predictions"><PredictionLeagues /></section>
+          <section id="predictions"><PredictionLeagues open={predictionsOpen} /></section>
           <section id="paddock"><PaddockIntel /></section>
         </div>
       </main>

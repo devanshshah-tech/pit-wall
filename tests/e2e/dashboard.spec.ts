@@ -110,15 +110,17 @@ test('onboarding, archived weekends, season rollover and responsive profile life
   await expect(challenge).toBeVisible()
   const driverBox = (await result.boundingBox())!
   const challengeBox = (await challenge.boundingBox())!
+  const replayBox = (await replay.boundingBox())!
   const predictionsBox = (await predictions.boundingBox())!
   expect(driverBox.width).toBeCloseTo(challengeBox.width, 0)
   expect(driverBox.y).toBe(challengeBox.y)
-  expect(driverBox.y + driverBox.height).toBe(predictionsBox.y + predictionsBox.height)
+  expect(driverBox.y + driverBox.height).toBe(replayBox.y + replayBox.height)
   expect(challengeBox.height).toBe(predictionsBox.height)
-  expect((await result.boundingBox())!.x).toBeLessThan((await challenge.boundingBox())!.x)
-  expect((await replay.boundingBox())!.y).toEqual((await challenge.boundingBox())!.y)
-  expect((await predictions.boundingBox())!.x).toEqual((await challenge.boundingBox())!.x)
-  expect((await predictions.boundingBox())!.y).toBeGreaterThan((await challenge.boundingBox())!.y)
+  expect(driverBox.x).toBeLessThan(predictionsBox.x)
+  expect(predictionsBox.x).toBeLessThan(challengeBox.x)
+  expect(predictionsBox.y).toEqual(challengeBox.y)
+  expect(replayBox.x).toEqual(predictionsBox.x)
+  expect(replayBox.y).toBeGreaterThan(predictionsBox.y)
   const upcoming = page.getByRole('region', { name: 'Upcoming races' })
   await expect(upcoming).toHaveCount(0)
   const lastRace = page.locator('#last-race')
@@ -129,7 +131,8 @@ test('onboarding, archived weekends, season rollover and responsive profile life
   expect((await classification.boundingBox())!.x).toBeGreaterThan((await winner.boundingBox())!.x)
   await expect(classification.getByRole('columnheader', { name: 'Grid' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
-  expect((await challenge.boundingBox())!.y).toBeGreaterThan((await result.boundingBox())!.y)
+  expect((await predictions.boundingBox())!.y).toBeGreaterThan((await result.boundingBox())!.y)
+  expect((await challenge.boundingBox())!.y).toBeGreaterThan((await predictions.boundingBox())!.y)
   expect((await replay.boundingBox())!.y).toBeGreaterThan((await challenge.boundingBox())!.y)
   expect((await classification.boundingBox())!.y).toBeGreaterThan((await winner.boundingBox())!.y)
   await expect(page.getByText('Career Wins', { exact: true })).toBeVisible()
@@ -264,7 +267,7 @@ test('archive moves the last season on opening Monday and keeps race and call li
   await expect(page.getByRole('link', { name: 'Make your call' })).toHaveAttribute('href', '/moments/silverstone-2024-lap-38')
   await page.getByRole('link', { name: 'Replay this race' }).click()
   await expect(page.getByLabel('Select a race')).toHaveValue('12')
-  await page.getByRole('link', { name: /My Calls/ }).click()
+  await page.getByRole('link', { name: /2024 race calls/ }).click()
   await expect(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2024')
   await expect(page.getByRole('article')).toHaveCount(19)
   await expectNoPageOverflow(page)
@@ -858,6 +861,44 @@ test('public race decision works without a profile and reveals the recorded timi
   await page.getByRole('button', { name: 'Open race replay' }).click()
   await expect(page.getByText(/The full replay is unavailable/)).toBeVisible()
   await expect(page.getByText('Who crossed first?')).toBeVisible()
+})
+
+test('predictions shortcut opens the next podium and acknowledges a saved pick', async ({ page, request }) => {
+  await prepareDashboard(page, request)
+  await page.addInitScript(() => localStorage.setItem('pit-wall-profile', JSON.stringify({
+    state: { userName: 'Test', driverCode: 'ANT', teamId: 'mercedes', onboardingComplete: true }, version: 0,
+  })))
+  const league = { id: '00000000-0000-4000-8000-000000002027', name: 'PIT-League', global: true, season: 2027, memberId: 'member', displayName: 'Fan 12345678', owner: false }
+  const race = { round: 1, name: 'Bahrain Grand Prix', date: '2027-03-14', deadline: '2027-03-14T15:00:00Z', locked: false, hasResult: false }
+  const drivers = ['ANT', 'NOR', 'VER'].map(code => ({ code, name: code }))
+  let saved = false
+  await page.route('**/api/leagues', async route => {
+    const body = route.request().postDataJSON()
+    if (body.action === 'enroll') return route.fulfill({ json: {
+      configured: true, leagueId: league.id, leagues: [league], nextPrediction: { ...race, saved },
+    } })
+    expect(body).toEqual({ action: 'predict', leagueId: league.id, round: 1, podium: ['ANT', 'NOR', 'VER'] })
+    saved = true
+    return route.fulfill({ json: { saved } })
+  })
+  await page.route('**/api/leagues?league=*', route => route.fulfill({ json: {
+    configured: true, detail: { league, members: [league], rounds: [race], drivers,
+      picks: saved ? [{ memberId: league.memberId, round: 1, podium: ['ANT', 'NOR', 'VER'] }] : [],
+      leaderboard: [], scoringAvailable: true },
+  } }))
+  await page.goto('/dashboard')
+  const card = page.getByRole('region', { name: 'Weekend briefing' }).getByRole('link', { name: /^Predictions/ })
+  await expect(card).toContainText('Pick the podium · Bahrain GP')
+  await expect(card).toContainText('Closes')
+  await expect(card).toHaveClass(/prediction-shortcut/)
+  await card.click()
+  await page.getByLabel('Winner', { exact: true }).selectOption('ANT')
+  await page.getByLabel('Second place').selectOption('NOR')
+  await page.getByLabel('Third place').selectOption('VER')
+  await page.getByRole('button', { name: 'Save prediction' }).click()
+  await expect(card).toContainText('Pick saved · Bahrain GP')
+  await expect(card).not.toHaveClass(/prediction-shortcut/)
+  await expectNoPageOverflow(page)
 })
 
 test('a fragment invitation survives onboarding and requires an explicit join', async ({ page, request }) => {

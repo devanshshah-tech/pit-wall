@@ -137,6 +137,16 @@ body:has(.dashboard-shell)::after {
   border: 1px solid var(--border);
 }
 
+.prediction-shortcut {
+  color: light-dark(#795000, #ffd16b);
+  border-color: color-mix(in srgb, currentColor 55%, var(--surface));
+  background: color-mix(in srgb, #f4b93e 11%, var(--surface));
+}
+
+.prediction-shortcut:hover {
+  background: color-mix(in srgb, #f4b93e 18%, var(--surface));
+}
+
 .dashboard-link {
   @apply inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-accent underline-offset-4 hover:underline;
 }

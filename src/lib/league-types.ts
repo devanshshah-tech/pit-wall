@@ -1,5 +1,13 @@
 export type Podium = [string, string, string]
 
+export interface LeagueListResponse {
+  configured: boolean
+  local?: boolean
+  leagues: LeagueSummary[]
+  leagueId?: string
+  nextPrediction?: { round: number; name: string; deadline: string; saved: boolean } | null
+}
+
 export interface LeagueSummary { id: string; name: string; season: number; owner: boolean; memberId: string; displayName: string; global: boolean }
 export interface LeagueMember { id: string; displayName: string }
 export interface LeaguePick { memberId: string; round: number; podium: Podium }

@@ -107,7 +107,7 @@ export default function Archive({ years }: { years: ArchiveYear[] }) {
               {panel === 'standings' ? 'Standings' : panel === 'races' ? 'Race weekends' : 'Replay'}
             </Link>
           ))}
-          {calls.length > 0 && <Link className="dashboard-link px-3" href={'/moments?season=' + year.season}>My Calls · {calls.length} <ArrowRight size={16} /></Link>}
+          {calls.length > 0 && <Link className="dashboard-link px-3" href={'/moments?season=' + year.season}>{year.season} race calls · {calls.length} <ArrowRight size={16} /></Link>}
         </nav>
         <div key={year.season} className="space-y-5">
           {selected === 'standings' && <>
