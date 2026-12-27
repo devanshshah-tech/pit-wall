@@ -137,6 +137,22 @@ body:has(.dashboard-shell)::after {
   border: 1px solid var(--border);
 }
 
+.prediction-submit {
+  background: light-dark(#795000, #ffd16b);
+  color: light-dark(#fff, #211605);
+  border-color: transparent;
+}
+
+.prediction-submit:disabled {
+  background: transparent;
+  border-color: currentColor;
+  color: light-dark(#6a5e4a, #cac2b4);
+}
+
+.prediction-submit:enabled:hover {
+  background: light-dark(#634100, #ffe09c);
+}
+
 .prediction-shortcut {
   color: light-dark(#795000, #ffd16b);
   border-color: color-mix(in srgb, currentColor 55%, var(--surface));
